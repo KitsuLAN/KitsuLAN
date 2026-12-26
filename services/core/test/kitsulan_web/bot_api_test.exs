@@ -216,6 +216,125 @@ defmodule KitsulanWeb.BotAPITest do
     assert upload(c, :patch, path <> "/" <> mid, %{}, "test", "b.png").status == 403
   end
 
+  defp reserve(c, cid, size) do
+    path = "/api/v10/channels/#{cid}/attachments"
+    first = %{id: "0", filename: "draft.txt", file_size: size, content_type: "text/plain"}
+
+    %{
+      "attachments" => [
+        %{"upload_url" => url, "upload_filename" => key, "upload_mode" => "singlepart"}
+      ]
+    } = json_response(req(c, :post, path, %{attachments: [first]}), 200)
+
+    {URI.parse(url).path, %{id: 0, filename: "draft.txt", upload_filename: key}}
+  end
+
+  defp put_file(path, data) do
+    build_conn()
+    |> put_req_header("content-type", "application/octet-stream")
+    |> put(path, data)
+    |> Map.fetch!(:status)
+  end
+
+  test "загрузка до отправки, границы размера, одноразовая публикация, повтор и правка", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    {url, ref} = reserve(c, c.public, 3)
+    input = %{attachments: [ref], enforce_nonce: true, nonce: "staged"}
+    assert req(c, :post, c.path, input).status == 400
+    assert put_file(url, "ab") == 400
+    assert put_file(url, "abcd") == 413
+    assert put_file(url, "abc") == 200
+    assert put_file(url, "abc") == 404
+    assert req(c, :post, c.path, %{attachments: [%{ref | filename: "bad"}]}).status == 400
+    first = json_response(req(c, :post, c.path, input), 200)
+    assert %{"id" => mid, "attachments" => [%{"filename" => "draft.txt"}]} = first
+    assert json_response(req(c, :post, c.path, input), 200) == first
+    assert req(c, :post, c.path, %{input | nonce: "second"}).status == 400
+    Kitsulan.Repo.query!("UPDATE bot_uploads SET expires_at=now()-interval '1 second'")
+    assert Kitsulan.BotUploads.sweep() == 1
+    assert json_response(req(c, :post, c.path, input), 200) == first
+    item = c.path <> "/" <> mid
+    {next, key} = reserve(c, c.public, 3)
+    assert put_file(next, "xyz") == 200
+
+    assert %{"content" => "edited"} =
+             json_response(req(c, :patch, item, %{content: "edited", attachments: [key]}), 200)
+
+    assert req(c, :patch, item, %{content: "bad", attachments: [key]}).status == 400
+    assert %{"content" => "edited"} = json_response(req(c, :get, item), 200)
+  end
+
+  test "предварительная загрузка привязана к ветке, токену и праву прикреплять", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    tid = thread(c, c.public)
+    {url, ref} = reserve(c, tid, 3)
+    {other, _} = reserve(c, tid, 3)
+    path = "/api/v10/channels/#{tid}/messages"
+    assert put_file(url, "abc") == 200
+    input = %{attachments: [ref]}
+    assert req(c, :post, c.path, input).status == 400
+    overwrite(c, c.public, role(c), [], [:attach_files])
+    assert req(c, :post, path, input).status == 403
+    assert put_file(other, "abc") == 404
+    overwrite(c, c.public, role(c), [:attach_files], [])
+
+    {:ok, new} =
+      Bots.manage(c.owner_id, %I.ManageApplicationBotRequest{
+        application_id: c.request.application_id,
+        action: :BOT_ACTION_ROTATE
+      })
+
+    assert req(%{c | token: new}, :post, path, input).status == 400
+    assert put_file(other, "abc") == 404
+  end
+
+  test "ключ другого бота не принимается, неудачная публикация не тратит свой ключ", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    {:ok, app} = DeveloperApplications.create(c.owner_id, "Other uploader")
+
+    {:ok, token} =
+      Bots.manage(c.owner_id, %I.ManageApplicationBotRequest{
+        action: :BOT_ACTION_CREATE,
+        application_id: app.id
+      })
+
+    {:ok, other} = Bots.authenticate(token)
+
+    {:ok, :ok} =
+      Bots.guild(c.owner_id, :install, %I.InstallGuildBotRequest{
+        application_id: app.id,
+        bot_id: other,
+        guild_id: c.guild_id,
+        use_role: true
+      })
+
+    {url, ref} = reserve(c, c.public, 3)
+    assert put_file(url, "abc") == 200
+    input = %{attachments: [ref]}
+    assert req(%{c | token: token}, :post, c.path, input).status == 400
+    assert req(c, :post, c.path, %{attachments: [Map.put(ref, :file_size, 7)]}).status == 400
+
+    assert req(c, :post, c.path, Map.put(input, :content, String.duplicate("x", 4001))).status ==
+             400
+
+    assert req(c, :post, c.path, input).status == 200
+    assert req(c, :post, c.path, input).status == 400
+  end
+
+  test "истечение и удаление установки закрывают загрузку", c do
+    grant(c, use_role: true)
+    {url, _} = reserve(c, c.public, 1)
+    Kitsulan.Repo.query!("UPDATE bot_uploads SET expires_at=now()-interval '1 second'")
+    assert put_file(url, "a") == 404
+    assert Kitsulan.BotUploads.sweep() == 1
+    {url, _} = reserve(c, c.public, 1)
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :remove, c.request)
+    assert put_file(url, "a") == 404
+  end
+
   test "5.2.6: вложение при правке не меняет текст даже частично", c do
     grant(c, history: true)
     %{"id" => id} = json_response(req(c, :post, c.path, %{content: "original"}), 200)

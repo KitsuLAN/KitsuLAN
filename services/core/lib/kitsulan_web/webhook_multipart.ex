@@ -65,15 +65,31 @@ defmodule KitsulanWeb.WebhookMultipart do
 
   defp part(_, _, _, _, _), do: :invalid
 
-  defp stream(conn, io, max, total) do
-    case read_part_body(conn, length: 262_144, read_length: 262_144) do
+  def raw(conn, size) do
+    path = Plug.Upload.random_file!("bot")
+
+    with {:ok, {:ok, c, ^size}} <-
+           File.open(path, [:write, :binary, :raw], fn io ->
+             stream(conn, io, size, 0, &read_body/2)
+           end) do
+      {:ok, path, c}
+    else
+      {:ok, :large} -> :large
+      _ -> :invalid
+    end
+  end
+
+  defp stream(conn, io, max, total), do: stream(conn, io, max, total, &read_part_body/2)
+
+  defp stream(conn, io, max, total, reader) do
+    case reader.(conn, length: 262_144, read_length: 262_144) do
       {status, chunk, c} when status in [:ok, :more] ->
         size = total + byte_size(chunk)
 
         cond do
           size > max -> :large
           :file.write(io, chunk) != :ok -> :invalid
-          status == :more -> stream(c, io, max, size)
+          status == :more -> stream(c, io, max, size, reader)
           true -> {:ok, c, size}
         end
 

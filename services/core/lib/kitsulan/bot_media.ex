@@ -28,6 +28,22 @@ defmodule Kitsulan.BotMedia do
 
   def metadata(_, _), do: []
 
+  defp staged(entries) do
+    for %{"id" => id, "filename" => name, "upload_filename" => <<key::binary-size(43)>>} = entry <-
+          entries,
+        id in ~w(0 1 2 3 4 5 6 7 8 9),
+        is_binary(name),
+        is_binary(Map.get(entry, "content_type", "")),
+        Map.get(entry, "flags", 0) == 0 do
+      {String.to_integer(id),
+       %{
+         name: name,
+         ticket: Secret.hash(key),
+         declared: Map.get(entry, "file_size", :unspecified)
+       }}
+    end
+  end
+
   def parse(map, uploads, edit) do
     entries = Map.get(map, "attachments", [])
 
@@ -39,7 +55,7 @@ defmodule Kitsulan.BotMedia do
                # discord.js AttachmentBuilder заполняет необязательные поля null.
                e =
                  Map.reject(e, fn {key, v} ->
-                   key in ~w(title waveform duration_secs description) and is_nil(v)
+                   key in ~w(title waveform duration duration_secs description) and is_nil(v)
                  end)
 
                if is_integer(e["id"]), do: Map.put(e, "id", to_string(e["id"])), else: e
@@ -52,8 +68,18 @@ defmodule Kitsulan.BotMedia do
              is_binary(e["id"]) and not Map.has_key?(e, "upload_filename")
            end),
          true <-
-           Enum.all?(new, fn e -> Map.keys(e) -- ["id", "filename", "description"] == [] end),
-         {:ok, files} <- WebhookMedia.file_metadata(new, uploads) do
+           Enum.all?(new, fn e ->
+             allowed =
+               if Map.has_key?(e, "upload_filename"),
+                 do: ~w(id filename description upload_filename file_size content_type flags),
+                 else: ~w(id filename description)
+
+             Map.keys(e) -- allowed == []
+           end),
+         pending = Enum.filter(new, &Map.has_key?(&1, "upload_filename")),
+         slots = staged(pending),
+         true <- length(slots) == length(pending) and (slots == [] or uploads == []),
+         {:ok, files} <- WebhookMedia.file_metadata(new, uploads ++ slots) do
       keep =
         if edit and not Map.has_key?(map, "attachments"),
           do: :all,
@@ -70,8 +96,46 @@ defmodule Kitsulan.BotMedia do
   def submit(actor, cid, op, data) do
     mid = if elem(op, 0) == :edit, do: elem(op, 1)
 
-    with {:ok, gid} <- BotAPI.channel(actor, cid, {:upload, mid}),
-         {:ok, prepared} <- WebhookMedia.prepare(gid, cid, data, elem(actor, 0)) do
+    with {:ok, {gid, role}} <- BotAPI.channel(actor, cid, {:upload, mid}) do
+      data =
+        if match?([%{ticket: _} | _], data.files) do
+          fingerprint =
+            Secret.hash(
+              :erlang.term_to_binary({actor, role, data.text, data.files}, [:deterministic])
+            )
+
+          Map.put(data, :staged_fingerprint, fingerprint)
+        else
+          data
+        end
+
+      case Kitsulan.BotUploads.resolve(data.files, actor, cid, role) do
+        {:ok, files} ->
+          prepare(actor, cid, op, %{data | files: files}, gid, mid)
+
+        :invalid ->
+          # После удаления временной записи допустим лишь повтор уже завершённого POST.
+          case op do
+            {:post, _, nonce, true} ->
+              replay = {:post, Map.put(data, :replay_only, true), nonce, true}
+
+              case BotAPI.channel(actor, cid, replay) do
+                {:ok, {message, false}} -> {:ok, message}
+                error -> error
+              end
+
+            _ ->
+              :invalid
+          end
+      end
+    end
+  end
+
+  defp prepare(actor, cid, op, data, gid, mid) do
+    with {:ok, prepared} <- WebhookMedia.prepare(gid, cid, data, elem(actor, 0)) do
+      files = data.files
+      tickets = for %{ticket: key} <- files, do: key
+      prepared = Map.put(prepared, :tickets, tickets)
       checks = MediaFilter.prepare(gid, cid, nil, prepared.files, [])
       next = put_elem(op, if(mid, do: 2, else: 1), %{prepared | checks: checks})
 
@@ -90,6 +154,7 @@ defmodule Kitsulan.BotMedia do
     end
   end
 
+  def fingerprint(%{staged_fingerprint: hash}), do: hash
   def fingerprint(%{files: [], text: text}), do: Secret.hash(text || "")
 
   def fingerprint(data),

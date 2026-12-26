@@ -1,7 +1,7 @@
 defmodule KitsulanWeb.BotAPI do
   @moduledoc "Р414. Подмножество REST ботов, версии v1 и v10."
   import Plug.Conn
-  alias Kitsulan.{BotAPI, BotMedia, Bots, RateLimit, Repo, Secret}
+  alias Kitsulan.{BotAPI, BotMedia, BotUploads, Bots, RateLimit, Repo, Secret}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Store
 
@@ -10,6 +10,25 @@ defmodule KitsulanWeb.BotAPI do
   def call(%{method: "GET", path_info: ["api", version, "gateway", "ws"]} = conn, _)
       when version in ["v1", "v10"] do
     KitsulanWeb.BotGateway.upgrade(conn)
+  end
+
+  def call(%{method: "PUT", path_info: ["api", version, "uploads", key]} = conn, _)
+      when version in ["v1", "v10"] do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with :ok <- RateLimit.allow({:bot_ip, conn.remote_ip}, 600, 60_000, 100),
+         {:ok, slot} <- BotUploads.lookup(key),
+         :ok <- RateLimit.hit_shared({:bot_rest, elem(slot.actor, 0)}, 50, 1000),
+         {:ok, path, updated} <- KitsulanWeb.WebhookMultipart.raw(conn, slot.size) do
+      case BotUploads.store(slot, path) do
+        :ok -> send_resp(updated, 200, "")
+        error -> failure(updated, error)
+      end
+    else
+      {:error, ms} when is_integer(ms) -> slow(conn, ms)
+      other -> failure(conn, other)
+    end
+    |> halt()
   end
 
   def call(%{path_info: ["api", version | path]} = conn, _) when version in ["v1", "v10"] do
@@ -84,6 +103,27 @@ defmodule KitsulanWeb.BotAPI do
       json(conn, 200, Enum.map(channels, &channel/1))
     else
       e -> failure(conn, e)
+    end
+  end
+
+  defp request(conn, actor, "POST", ["channels", raw, "attachments"]) do
+    with {:ok, cid} <- id(raw),
+         [mime] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
+         {:ok, bytes, [], updated} <- body(conn, {"application", "json"}) do
+      base =
+        KitsulanWeb.BotGateway.url(conn)
+        |> String.replace_prefix("ws", "http")
+        |> String.replace_suffix("/gateway/ws", "")
+
+      with {:ok, %{"attachments" => items}} <- Jason.decode(bytes),
+           {:ok, slots} <- BotUploads.reserve(actor, cid, items, base) do
+        json(updated, 200, %{attachments: slots})
+      else
+        other -> failure(updated, other)
+      end
+    else
+      other -> failure(conn, other)
     end
   end
 

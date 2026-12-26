@@ -29,6 +29,18 @@ async function run() {
   });
   assert.deepEqual(replaced.attachments.map(a => a.filename), ['b.png']);
   await client.delete(topic + '/messages/' + media.id);
+  const payload = Buffer.alloc(360000, 42);
+  const draft = {id: '0', filename: 'draft.bin', file_size: payload.length, content_type: 'application/octet-stream'};
+  const {attachments: [slot]} = await client.post(topic + '/attachments', {body: {attachments: [draft]}});
+  assert.equal(slot.upload_mode, 'singlepart');
+  assert.equal(new URL(slot.upload_url).origin, new URL(api).origin);
+  const put = await fetch(slot.upload_url, {method: 'PUT', body: payload});
+  assert.equal(put.status, 200);
+  const published = await client.post(topic + '/messages', {
+    body: {attachments: [{...draft, upload_filename: slot.upload_filename, flags: 0}]}
+  });
+  assert.equal(published.attachments[0].filename, draft.filename);
+  await client.delete(topic + '/messages/' + published.id);
   const messages = path + '/messages';
   const sent = await client.post(messages, {body: {content: 'CI ready'}});
   assert.equal(sent.author.id, bot);

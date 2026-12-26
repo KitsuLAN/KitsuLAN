@@ -72,6 +72,7 @@ defmodule Kitsulan.Messages.Commands do
     with :ok <- slowmode(state, actor, channel_id),
          {:ok, content, plan} <- Kitsulan.BotMedia.plan(state, channel_id, actor, data, nil) do
       bot_transaction(fn ->
+        Kitsulan.BotUploads.consume!(Map.get(data, :tickets, []))
         candidate = Kitsulan.Snowflake.next_id()
 
         case Repo.query!("SELECT * FROM post_bot_message($1,$2,$3,$4)", [
@@ -100,8 +101,10 @@ defmodule Kitsulan.Messages.Commands do
     if Repo.in_transaction?() do
       fun.()
     else
-      {:ok, result} = Repo.transaction(fun)
-      result
+      case Repo.transaction(fun) do
+        {:ok, result} -> result
+        {:error, _} = error -> error
+      end
     end
   end
 
@@ -109,15 +112,13 @@ defmodule Kitsulan.Messages.Commands do
     with {:ok, content, plan} <-
            Kitsulan.BotMedia.plan(state, message.channel_id, actor, data, message),
          {:ok, state} <- NewsCommands.count_edit(state, message) do
-      {updated, pts} =
-        bot_transaction(fn ->
-          {updated, pts} = Store.update!(message, content, System.system_time(:millisecond))
-          {Kitsulan.BotMedia.apply!(updated, plan), pts}
-        end)
-
-      updated = Store.with_reactors(updated)
-      if message.published_at, do: Delivery.kick()
-      {:ok, updated, state, [{:message_updated, updated, pts, people(state, [updated])}]}
+      bot_transaction(fn ->
+        Kitsulan.BotUploads.consume!(Map.get(data, :tickets, []))
+        {updated, pts} = Store.update!(message, content, System.system_time(:millisecond))
+        updated = Kitsulan.BotMedia.apply!(updated, plan) |> Store.with_reactors()
+        if message.published_at, do: Delivery.kick()
+        {:ok, updated, state, [{:message_updated, updated, pts, people(state, [updated])}]}
+      end)
     end
   end
 

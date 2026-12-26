@@ -158,9 +158,12 @@ defmodule Kitsulan.WebhookMedia do
   def release([]), do: :ok
   def release(files), do: Repo.transaction(fn -> Files.release!(files) end)
 
+  defp upload_file(_ns, %{stored_hash: hash}), do: {:ok, hash}
+  defp upload_file(ns, u), do: Files.put_webhook(ns, u.path, u.size)
+
   defp upload(ns, uploads) do
     Enum.reduce_while(uploads, {:ok, []}, fn u, {:ok, refs} ->
-      case Files.put_webhook(ns, u.path, u.size) do
+      case upload_file(ns, u) do
         {:ok, hash} ->
           ref = %{
             blake3: hash,

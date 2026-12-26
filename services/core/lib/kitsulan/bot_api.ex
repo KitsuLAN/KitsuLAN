@@ -185,13 +185,15 @@ defmodule Kitsulan.BotAPI do
         missing()
 
       {_, %{send: true, attach: true}} when elem(op, 0) == :upload ->
+        target = {state.guild.id, grant.role.id}
+
         case elem(op, 1) do
           nil ->
-            {:ok, state.guild.id, state, []}
+            {:ok, target, state, []}
 
           mid ->
             case Store.fetch(cid, mid) do
-              {:ok, %{author_id: ^actor, kind: :default}} -> {:ok, state.guild.id, state, []}
+              {:ok, %{author_id: ^actor, kind: :default}} -> {:ok, target, state, []}
               _ -> missing()
             end
         end
@@ -263,6 +265,9 @@ defmodule Kitsulan.BotAPI do
 
     case Repo.transaction(fn ->
            case Idempotency.claim(actor, key, "bot.post", Kitsulan.BotMedia.fingerprint(text)) do
+             :claimed when is_map_key(text, :replay_only) ->
+               Repo.rollback(Error.invalid("attachments", "Загрузка недоступна"))
+
              :claimed ->
                case Commands.bot_send(state, actor, cid, text) do
                  {:ok, m, _, _} = result ->
