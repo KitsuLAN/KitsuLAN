@@ -1,0 +1,14 @@
+{
+  "name": "kitsulan-media-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node bench.mjs"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "4.22.0",
+    "buffer": "6.0.3",
+    "nsfwjs": "4.4.0"
+  }
+}
