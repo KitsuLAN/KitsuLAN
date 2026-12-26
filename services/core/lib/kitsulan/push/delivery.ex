@@ -84,12 +84,12 @@ defmodule Kitsulan.Push.Delivery do
          :ok <- Messages.authorize(j.guild || 0, j.uid, j.channel, [:view_channel, :read_history]),
          :ok <- Messages.History.authorize(j.guild || 0, j.uid, j.channel, j.id),
          {:ok, preview} <- allowed(j),
-         %{sealed: sealed, preview: opted} <- current(j),
+         %{sealed: sealed, level: level} <- current(j),
          %{} = cfg <- Web.config(),
          <<client::binary-size(65), auth::binary-size(16), endpoint::binary>> <-
            Web.open(cfg, j.did, sealed),
          origin when is_binary(origin) <- Web.delivery_origin(cfg, endpoint) do
-      Web.post(cfg, origin, endpoint, client, auth, payload(msg, preview and opted))
+      Web.post(cfg, origin, endpoint, client, auth, payload(msg, if(preview, do: level, else: 1)))
     else
       _ -> :skip
     end
@@ -109,6 +109,7 @@ defmodule Kitsulan.Push.Delivery do
         select: %{
           author_id: m.author_id,
           content: m.content,
+          nsfw: m.notification_nsfw,
           plain: is_nil(m.forward) and not m.has_file
         }
     )
@@ -133,7 +134,7 @@ defmodule Kitsulan.Push.Delivery do
         where:
           is_nil(u.self_disabled_at) and is_nil(u.deactivated_at) and is_nil(u.deleted_at) and
             is_nil(u.deletion_at),
-        select: map(s, [:sealed, :preview])
+        select: %{sealed: s.sealed, level: d.notification_preview}
     )
   end
 
@@ -194,15 +195,26 @@ defmodule Kitsulan.Push.Delivery do
       (is_nil(level) and not is_nil(guild) and guild.default_notification_level == :none)
   end
 
-  defp payload(msg, preview) do
-    generic = Jason.encode!(%{kitsulan: 1})
+  defp payload(msg, level) do
+    generic = %{kitsulan: 1}
 
-    if preview and msg.plain and msg.content != "" and not String.contains?(msg.content, "||") do
-      name = Repo.one(from u in User, where: u.id == ^msg.author_id, select: u.display_name)
-      json = Jason.encode!(%{kitsulan: 1, author: name, body: String.slice(msg.content, 0, 120)})
-      if byte_size(json) <= 1023, do: json, else: generic
-    else
-      generic
-    end
+    data =
+      cond do
+        level not in [2, 3] or String.contains?(msg.content, "||") ->
+          generic
+
+        true ->
+          name = Repo.one(from u in User, where: u.id == ^msg.author_id, select: u.display_name)
+          sender = Map.put(generic, :author, name)
+
+          if level == 3 and not msg.nsfw and msg.plain and msg.content != "" do
+            Map.put(sender, :body, String.slice(msg.content, 0, 120))
+          else
+            Map.put(sender, :sender_only, true)
+          end
+      end
+
+    json = Jason.encode!(data)
+    if byte_size(json) <= 1023, do: json, else: Jason.encode!(generic)
   end
 end

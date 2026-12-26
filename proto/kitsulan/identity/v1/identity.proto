@@ -401,6 +401,7 @@ service IdentityService {
   // (их шлюз закрывается с кодом 4009); сессия этого устройства остаётся.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   // Р404. Подписка привязана к текущей сессии устройства.
+  rpc SetNotificationPrivacy(SetNotificationPrivacyRequest) returns (SetNotificationPrivacyResponse);
   rpc GetWebPush(GetWebPushRequest) returns (GetWebPushResponse);
   rpc SetWebPush(SetWebPushRequest) returns (SetWebPushResponse);
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
@@ -892,6 +893,16 @@ message ChangePasswordResponse {
   uint32 revoked_devices = 1;
 }
 
+enum NotificationPreview {
+  NOTIFICATION_PREVIEW_UNSPECIFIED = 0;
+  NOTIFICATION_PREVIEW_HIDDEN = 1;
+  NOTIFICATION_PREVIEW_SENDER = 2;
+  NOTIFICATION_PREVIEW_TEXT = 3;
+}
+message SetNotificationPrivacyRequest {
+  NotificationPreview level = 1;
+}
+message SetNotificationPrivacyResponse {}
 message GetWebPushRequest {}
 message GetWebPushResponse {
   // Несжатая точка P-256. Пусто, если инстанс отключил Web Push.
@@ -901,6 +912,7 @@ message GetWebPushResponse {
   bytes endpoint_digest = 4;
   // Инстанс принимает регистрации UnifiedPush. Адреса служб не раскрываются.
   bool unified_push_available = 5;
+  NotificationPreview level = 6;
 }
 
 message SetWebPushRequest {
@@ -914,6 +926,8 @@ message SetWebPushRequest {
   // Без кода действующая подписка сохраняется до подтверждения.
   bool unified_push = 7;
   string challenge = 8;
+  // При отсутствии уровня используем старое поле preview.
+  NotificationPreview level = 9;
 }
 message SetWebPushResponse {
   bool confirmation_required = 1;

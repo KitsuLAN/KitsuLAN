@@ -135,7 +135,7 @@ defmodule Kitsulan.Messages.Store do
 
     insert = fn ->
       Repo.query!(
-        "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+        "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
         [
           channel_id,
           guild_id,
@@ -154,7 +154,8 @@ defmodule Kitsulan.Messages.Store do
           message.call_participant_ids,
           notified,
           reads,
-          message.forward
+          message.forward,
+          message.notification_nsfw
         ]
       )
     end

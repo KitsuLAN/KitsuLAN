@@ -32,7 +32,8 @@ defmodule Kitsulan.Messages.Forward do
   неймспейсом, откуда их копировать.
   """
   @spec prepare(non_neg_integer(), ref(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, %{forward: map(), files: [Files.ref()]}} | {:error, Error.t()}
+          {:ok, %{notification_nsfw: boolean(), forward: map(), files: [Files.ref()]}}
+          | {:error, Error.t()}
   def prepare(user_id, ref, guild_id, channel_id) do
     with {:ok, source_guild} <- Messages.route(ref.channel_id),
          :ok <-
@@ -41,7 +42,12 @@ defmodule Kitsulan.Messages.Forward do
          :ok <- forwardable(source),
          {:ok, forward, files} <- choose(snapshot(source, source_guild), source.attachments, ref),
          {:ok, forward, files} <- protect(forward, files, guild_id, channel_id) do
-      {:ok, %{forward: forward, files: Enum.map(files, &file_ref/1)}}
+      {:ok,
+       %{
+         notification_nsfw: source.notification_nsfw or forward["adult_source"] == true,
+         forward: forward,
+         files: Enum.map(files, &file_ref/1)
+       }}
     end
   end
 

@@ -609,6 +609,7 @@ defmodule Kitsulan.Messages.Commands do
           nonce: attrs.nonce,
           attachments: attachments,
           stickers: Map.get(attrs, :stickers, []),
+          notification_nsfw: Map.get(attrs, :notification_nsfw, false),
           forward: forward,
           torrents: torrents(state, actor, channel_id, content, attrs)
         },

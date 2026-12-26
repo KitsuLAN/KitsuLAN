@@ -369,7 +369,10 @@ export const LexicalChannelTextareaContent = observer(
 			},
 			[channel.id],
 		);
+		const [nsfwDraft, setNsfwDraft] = useState<string>();
+		const notificationNsfw = nsfwDraft === composerKey;
 		const {sendMessage, sendOptimisticMessage} = useMessageSubmission({
+			notificationNsfw,
 			accountKey,
 			channel,
 			referencedMessage,
@@ -381,6 +384,7 @@ export const LexicalChannelTextareaContent = observer(
 				if (!(onSubmitOverride ?? sendMessage)(...args)) {
 					return false;
 				}
+				setNsfwDraft(undefined);
 				const handle = handleRef.current;
 				if (handle !== null) {
 					handle.clear();
@@ -395,6 +399,7 @@ export const LexicalChannelTextareaContent = observer(
 			(messageData, sendOptions) => {
 				if (!onSubmitOverride) {
 					sendOptimisticMessage(messageData, sendOptions);
+					setNsfwDraft(undefined);
 					return;
 				}
 				onSubmitOverride(
@@ -1448,6 +1453,8 @@ export const LexicalChannelTextareaContent = observer(
 							</flx-channel-textarea-content>
 							{!bare && (
 								<TextareaButtons
+									notificationNsfw={notificationNsfw}
+									onToggleNsfw={onSubmitOverride ? undefined : () => setNsfwDraft(notificationNsfw ? undefined : composerKey)}
 									disabled={textareaInputDisabled}
 									showAllButtons={showAllButtons}
 									showGifButton={showGifButton}

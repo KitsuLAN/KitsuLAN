@@ -7,18 +7,16 @@ import Authentication from '@app/features/auth/state/Authentication';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import {
-	formatNewPostNotificationSuffix,
 	resolveNewPostNotificationLevel,
 } from '@app/features/forum/utils/ForumNotificationUtils';
 import GuildMatureContentAgree from '@app/features/guild/state/GuildMatureContentAgree';
-import Guilds from '@app/features/guild/state/Guilds';
-import {GROUP_DM_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Message} from '@app/features/messaging/models/MessagingMessage';
 import * as MessageUtils from '@app/features/messaging/utils/MessageUtils';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import {startAccountEngineNotifications} from '@app/features/notification/utils/AccountEngineNotifications';
-import {buildMessageNotificationBody} from '@app/features/notification/utils/MessageNotificationPreview';
+import SessionManager from '@app/features/platform/state/AuthSession';
+import {messageNotification} from '@app/kitsulan/push/MessageNotification';
 import {getNotificationIconURL} from '@app/features/notification/utils/NotificationIconURL';
 import {clearChannelNotifications, trackNotification} from '@app/features/notification/utils/NotificationTracker';
 import * as NotificationUtils from '@app/features/notification/utils/NotificationUtils';
@@ -43,7 +41,7 @@ import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID as ME} from '@fluxer/constants/src/AppConstants';
-import {ChannelTypes, isGuildVoiceLikeChannelType, MessageFlags, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
+import {MessageFlags, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
@@ -284,52 +282,12 @@ class NotificationState {
 		if (!this.browserNotificationsEnabled) {
 			return;
 		}
-		const useMacOSNotificationPresentation = NotificationUtils.isMacOSDesktopNotification();
-		let title = NicknameUtils.getNickname(user, channel.guildId, channel.id);
-		let subtitle: string | undefined;
-		switch (channel.type) {
-			case ChannelTypes.GUILD_TEXT:
-			case ChannelTypes.GUILD_ANNOUNCEMENT:
-			case ChannelTypes.GUILD_VOICE:
-			case ChannelTypes.GUILD_STAGE_VOICE: {
-				const guild = channel.guildId ? Guilds.getGuild(channel.guildId) : null;
-				const channelLabel = `${isGuildVoiceLikeChannelType(channel.type) ? '' : '#'}${channel.name}`;
-				const context = guild ? `${channelLabel}, ${guild.name}` : channelLabel;
-				if (useMacOSNotificationPresentation) {
-					subtitle = context;
-				} else {
-					title = `${title} (${context})`;
-				}
-				break;
-			}
-			case ChannelTypes.ANNOUNCEMENT_THREAD:
-			case ChannelTypes.PUBLIC_THREAD:
-			case ChannelTypes.PRIVATE_THREAD: {
-				const parent = channel.parentId ? Channels.getChannel(channel.parentId) : undefined;
-				const guild = channel.guildId ? Guilds.getGuild(channel.guildId) : null;
-				const context =
-					formatNewPostNotificationSuffix(i18n, channel, message.id) ??
-					[`#${channel.name}`, parent ? `#${parent.name}` : null, guild?.name ?? null]
-						.filter((part) => part != null)
-						.join(', ');
-				if (useMacOSNotificationPresentation) {
-					subtitle = context;
-				} else {
-					title = `${title} (${context})`;
-				}
-				break;
-			}
-			case ChannelTypes.GROUP_DM: {
-				const groupDmName = channel.name || i18n._(GROUP_DM_DESCRIPTOR);
-				if (useMacOSNotificationPresentation) {
-					subtitle = groupDmName;
-				} else {
-					title = `${title} (${groupDmName})`;
-				}
-				break;
-			}
-		}
-		const body = buildMessageNotificationBody(data.messageRecord, i18n);
+		const token = SessionManager.token;
+		const {title, body} = await messageNotification(
+			RuntimeConfig.apiEndpoint, token, message, NicknameUtils.getNickname(user, channel.guildId, channel.id),
+			GuildMatureContentAgree.isGatedContent({channelId: channel.id, guildId: channel.guildId ?? null}), i18n.locale,
+		);
+		if (SessionManager.token !== token || Relationships.isBlocked(user.id) || LocalPresence.getStatus() === StatusTypes.DND) return;
 		const notificationUrl =
 			channel.guildId && channel.guildId !== ME
 				? Routes.channelMessage(channel.guildId, channel.id, message.id)
@@ -339,9 +297,7 @@ class NotificationState {
 			const result = await NotificationUtils.showNotification({
 				id: message.id,
 				title,
-				subtitle,
 				body,
-				icon: getNotificationIconURL(user, channel.guildId),
 				url: notificationUrl,
 				playSound: false,
 				accountKey,

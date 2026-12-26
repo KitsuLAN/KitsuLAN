@@ -116,6 +116,7 @@ defmodule Kitsulan.Direct.Commands do
           nonce: attrs.nonce,
           attachments: Map.get(attrs, :attachments, []),
           stickers: Map.get(attrs, :stickers, []),
+          notification_nsfw: Map.get(attrs, :notification_nsfw, false),
           forward: Map.get(attrs, :forward)
         },
         nil,

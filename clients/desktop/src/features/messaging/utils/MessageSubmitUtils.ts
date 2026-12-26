@@ -17,6 +17,7 @@ import type {
 } from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 
 interface MessageSubmitData {
+	extraFlags?: number;
 	content: string;
 	channelId: string;
 	nonce: string;
@@ -42,7 +43,7 @@ export function createUploadingAttachments(
 export function createOptimisticMessage(data: MessageSubmitData, attachments: Array<MessageAttachment>): Message {
 	const normalized = normalizeMessageContent(data.content);
 	const content = normalized.content;
-	const flags = normalized.flags;
+	const flags = normalized.flags | (data.extraFlags ?? 0);
 	return new Message({
 		id: data.nonce,
 		channel_id: data.channelId,
@@ -77,6 +78,7 @@ export function claimMessageAttachments(
 	content: string,
 	messageReference?: MessageReference,
 	replyMentioning?: boolean,
+	extraFlags = 0,
 ): Array<{
 	filename: string;
 	file: {
@@ -91,6 +93,6 @@ export function claimMessageAttachments(
 			? {...messageReference, message_id: messageReference.message_id}
 			: undefined,
 		allowedMentions,
-		flags: normalized.flags,
+		flags: normalized.flags | extraFlags,
 	});
 }

@@ -110,6 +110,19 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_GUILD_ROLE_ICON, 11
 end
 
+defmodule Kitsulan.Identity.V1.NotificationPreview do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.NotificationPreview",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :NOTIFICATION_PREVIEW_UNSPECIFIED, 0
+  field :NOTIFICATION_PREVIEW_HIDDEN, 1
+  field :NOTIFICATION_PREVIEW_SENDER, 2
+  field :NOTIFICATION_PREVIEW_TEXT, 3
+end
+
 defmodule Kitsulan.Identity.V1.LoginHandoffStatus do
   use Protobuf,
     enum: true,
@@ -1289,6 +1302,22 @@ defmodule Kitsulan.Identity.V1.ChangePasswordResponse do
   field :revoked_devices, 1, type: :uint32, json_name: "revokedDevices"
 end
 
+defmodule Kitsulan.Identity.V1.SetNotificationPrivacyRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetNotificationPrivacyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :level, 1, type: Kitsulan.Identity.V1.NotificationPreview, enum: true
+end
+
+defmodule Kitsulan.Identity.V1.SetNotificationPrivacyResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetNotificationPrivacyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.GetWebPushRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.GetWebPushRequest",
@@ -1307,6 +1336,7 @@ defmodule Kitsulan.Identity.V1.GetWebPushResponse do
   field :preview, 3, type: :bool
   field :endpoint_digest, 4, type: :bytes, json_name: "endpointDigest"
   field :unified_push_available, 5, type: :bool, json_name: "unifiedPushAvailable"
+  field :level, 6, type: Kitsulan.Identity.V1.NotificationPreview, enum: true
 end
 
 defmodule Kitsulan.Identity.V1.SetWebPushRequest do
@@ -1323,6 +1353,7 @@ defmodule Kitsulan.Identity.V1.SetWebPushRequest do
   field :preview, 6, type: :bool
   field :unified_push, 7, type: :bool, json_name: "unifiedPush"
   field :challenge, 8, type: :string
+  field :level, 9, type: Kitsulan.Identity.V1.NotificationPreview, enum: true
 end
 
 defmodule Kitsulan.Identity.V1.SetWebPushResponse do

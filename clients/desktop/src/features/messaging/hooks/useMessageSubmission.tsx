@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {NOTIFICATION_NSFW} from '@app/kitsulan/push/NotificationFlags';
 import {accountOwnsActiveView} from '@app/features/auth/state/AccountViewOwnership';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as DraftCommands from '@app/features/messaging/commands/DraftCommands';
@@ -29,6 +30,7 @@ import {useLingui} from '@lingui/react/macro';
 import {useCallback} from 'react';
 
 interface UseMessageSubmissionOptions {
+	notificationNsfw?: boolean;
 	accountKey: string | null;
 	channel: Channel | null;
 	referencedMessage: Message | null;
@@ -90,12 +92,14 @@ function settlePendingSend(
 }
 
 export const useMessageSubmission = ({
+	notificationNsfw,
 	accountKey,
 	channel,
 	referencedMessage,
 	replyingMessage,
 }: UseMessageSubmissionOptions) => {
 	const {i18n} = useLingui();
+	const extraFlags = notificationNsfw ? NOTIFICATION_NSFW : 0;
 	const sendMessage = useCallback(
 		(
 			content: string,
@@ -137,6 +141,7 @@ export const useMessageSubmission = ({
 					content,
 					messageReference,
 					replyingMessage?.mentioning,
+					extraFlags,
 				),
 				{
 					formatMultipleFileLabel: (count) => formatUploadingAttachmentSummary(i18n, count),
@@ -152,6 +157,7 @@ export const useMessageSubmission = ({
 					currentUser,
 					referencedMessage,
 					replyMentioning: replyingMessage?.mentioning,
+					extraFlags,
 					stickers,
 					favoriteMemeId,
 				},
@@ -181,7 +187,7 @@ export const useMessageSubmission = ({
 			ComponentBus.dispatch('MESSAGE_SENT', {channelId: channel.id});
 			return true;
 		},
-		[accountKey, channel?.id, i18n, referencedMessage, replyingMessage],
+		[accountKey, channel?.id, i18n, referencedMessage, replyingMessage, extraFlags],
 	);
 	const sendOptimisticMessage = useCallback(
 		(
@@ -207,7 +213,7 @@ export const useMessageSubmission = ({
 				channel_id: channel.id,
 				author: currentUser.toJSON(),
 				type: referencedMessage ? MessageTypes.REPLY : MessageTypes.DEFAULT,
-				flags: 0,
+				flags: extraFlags,
 				pinned: false,
 				mention_everyone: false,
 				content: messageData.content,
@@ -240,14 +246,14 @@ export const useMessageSubmission = ({
 					messageReference: referencedMessage
 						? {channel_id: channel.id, message_id: referencedMessage.id, type: 0}
 						: undefined,
-					flags: 0,
+					flags: extraFlags,
 					stickers: messageData.stickers || [],
 					favoriteMemeId: sendOptions.favoriteMemeId,
 				}),
 			);
 			ComponentBus.dispatch('MESSAGE_SENT', {channelId: channel.id});
 		},
-		[accountKey, channel?.id, referencedMessage, replyingMessage],
+		[accountKey, channel?.id, referencedMessage, replyingMessage, extraFlags],
 	);
 	return {sendMessage, sendOptimisticMessage};
 };

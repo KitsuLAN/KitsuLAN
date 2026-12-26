@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Сообщения.
 
+import {NOTIFICATION_NSFW} from '@app/kitsulan/push/NotificationFlags';
 import {isoFromId, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
@@ -388,6 +389,7 @@ const sourceName = (guildName: string, channelName: string): string => `${guildN
  */
 function flagsOf(message: Message): number {
 	let flags = message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0;
+	if (message.notificationNsfw) flags |= NOTIFICATION_NSFW;
 	if (message.thread !== undefined) flags |= ServerMessageFlags.HAS_THREAD;
 	// Упоминание ролей в ветке добавило не всех (Р360).
 	if (message.threadRolesCapped) flags |= ServerMessageFlags.FAILED_TO_MENTION_SOME_ROLES_IN_THREAD;

@@ -1353,6 +1353,29 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     call(conn, @messages, "SendMessage", request, token: token)
   end
 
+  test "отметка уведомлений не меняет фильтр файла и наследуется при пересылке медиа", ctx do
+    dm = direct_channel(ctx.conn, ctx)
+    hash = Base.decode16!(String.duplicate("d", 64), case: :lower)
+
+    assert {:ok, %{message: m}} =
+             call(
+               ctx.conn,
+               @messages,
+               "SendMessage",
+               %M.SendMessageRequest{
+                 channel_id: dm,
+                 content: "Не показывать",
+                 notification_nsfw: true,
+                 attachments: [%M.AttachmentRef{blake3: hash, file_name: "sample.png"}]
+               }, token: ctx.owner)
+
+    assert m.notification_nsfw
+    assert [%{sensitive: false}] = m.attachments
+    assert {:ok, %{message: copy}} = forward(ctx.conn, ctx, dm, m, attachment_indices: [0])
+    assert copy.notification_nsfw
+    assert [%{sensitive: false}] = copy.forward.attachments
+  end
+
   test "closing a DM keeps its history, deleting the last post suspends the web seed",
        %{conn: conn} = ctx do
     dm = direct_channel(conn, ctx)

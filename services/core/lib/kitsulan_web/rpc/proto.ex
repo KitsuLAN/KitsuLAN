@@ -596,6 +596,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       call: call_info(message),
       release: release_info(message),
       stickers: Enum.map(message.stickers, &sticker/1),
+      notification_nsfw: message.notification_nsfw,
       forward: forwarded(message),
       torrents:
         if(message.forward,

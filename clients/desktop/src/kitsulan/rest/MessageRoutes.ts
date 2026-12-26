@@ -2,6 +2,7 @@
 // Сообщения: история, отправка, правка, удаление — REST Fluxer → MessageService (шаг 5.2b);
 // реакции и закрепы — шаг 5.2в, часть 6 (Р75).
 
+import {NOTIFICATION_NSFW} from '@app/kitsulan/push/NotificationFlags';
 import type {BulkDeleteMyMessagesFilter} from '@app/features/user/commands/UserCommands';
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
@@ -582,6 +583,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				content: typeof content === 'string' ? content : '',
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
 				replyToId,
+				notificationNsfw: (Number(field(body, 'flags')) & NOTIFICATION_NSFW) !== 0,
 				mentionReplyAuthor: replyToId !== 0n && field(field(body, 'allowed_mentions'), 'replied_user') === true,
 				attachments,
 				savedMediaId,

@@ -14,8 +14,8 @@ export function browserNotification(raw: string | undefined, language: string) {
 			.replace(/<@!?\d{1,20}(?:>|$)/g, ru ? '@участник' : '@user')
 			.replace(/<#\d{1,20}(?:>|$)/g, ru ? '#канал' : '#channel')
 			.replace(/ {2,}/g, ' ');
-		const author = body && typeof value.author === 'string' ? clean(value.author) : '';
-		return {title: 'KitsuLAN', body: body ? (author ? author + ' · ' + body : body) : generic};
+		const author = (body || value.sender_only === true) && typeof value.author === 'string' ? clean(value.author) : '';
+		return {title: 'KitsuLAN', body: author ? author + ' · ' + (value.sender_only === true ? generic : body) : body || generic};
 	} catch {
 		return null;
 	}

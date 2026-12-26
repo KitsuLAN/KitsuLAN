@@ -21,3 +21,10 @@ test('preview is plain text and invalid events are ignored', () => {
 	assert.equal(browserNotification('bad', 'en'), null);
 	assert.equal(browserNotification('{"body":"oops"}', 'ru'), null);
 });
+
+test('explicit sender-only payload never renders text or media', () => {
+	const raw = JSON.stringify({kitsulan: 1, sender_only: true, author: 'Fox', body: 'secret', image: 'https://example.test'});
+	assert.deepEqual(browserNotification(raw, 'ru'), {title: 'KitsuLAN', body: 'Fox · Новое сообщение'});
+	assert.deepEqual(browserNotification(JSON.stringify({kitsulan: 1, sender_only: true, author: 'Fox'}), 'en'),
+		{title: 'KitsuLAN', body: 'Fox · New message'});
+});

@@ -13,6 +13,7 @@ defmodule Kitsulan.Identity.Device do
       values: [unspecified: 0, desktop: 1, web: 2, mobile: 3, bot: 4],
       default: :unspecified
 
+    field :notification_preview, :integer, default: 1
     field :client_version, :string, default: ""
     field :token_hash, :binary, redact: true
     field :last_seen_at, :utc_datetime_usec

@@ -80,6 +80,114 @@ defmodule KitsulanWeb.WebPushTest do
     text |> String.trim_trailing(<<0>>) |> String.trim_trailing(<<2>>) |> Jason.decode!()
   end
 
+  defp privacy(ctx, level),
+    do: rpc(ctx, "SetNotificationPrivacy", %Id.SetNotificationPrivacyRequest{level: level})
+
+  defp marked(ctx, channel, forward \\ nil) do
+    alias Kitsulan.Message.V1, as: M
+
+    request =
+      if forward do
+        %M.SendMessageRequest{
+          channel_id: channel,
+          forward: %M.ForwardRef{channel_id: forward.channel_id, message_id: forward.message_id}
+        }
+      else
+        %M.SendMessageRequest{
+          channel_id: channel,
+          content: "private secret <@#{ctx.user_id}>",
+          notification_nsfw: true
+        }
+      end
+
+    assert {:ok, %{message: %{notification_nsfw: true} = message}} =
+             call(ctx.conn, "kitsulan.message.v1.MessageService", "SendMessage", request,
+               token: ctx.owner
+             )
+
+    assert {:ok, %{notification_nsfw: true}} =
+             Kitsulan.Messages.Store.fetch(channel, message.message_id)
+
+    message
+  end
+
+  defp received(ctx) do
+    assert_received {:push, _, body}
+    decode(ctx, body)
+  end
+
+  test "уровень на устройстве работает без подписки и понижается для уже поставленного в очередь",
+       ctx do
+    assert status(ctx).level == :NOTIFICATION_PREVIEW_HIDDEN
+    assert {:error, "invalid_argument", _, _} = privacy(ctx, :NOTIFICATION_PREVIEW_UNSPECIFIED)
+    assert {:ok, _} = privacy(ctx, :NOTIFICATION_PREVIEW_SENDER)
+    assert status(ctx).level == :NOTIFICATION_PREVIEW_SENDER
+    assert {:ok, _} = set(ctx, %{ctx.sub | preview: true})
+    assert status(ctx).level == :NOTIFICATION_PREVIEW_TEXT
+    http(201)
+    mention(ctx)
+    assert {:ok, _} = privacy(ctx, :NOTIFICATION_PREVIEW_HIDDEN)
+    assert Delivery.drain() == 1
+    assert received(ctx) == %{"kitsulan" => 1}
+    assert {:ok, _} = privacy(ctx, :NOTIFICATION_PREVIEW_TEXT)
+    say(ctx.conn, ctx.owner, ctx.public, "||hidden|| <@#{ctx.user_id}>")
+    assert Delivery.drain() == 1
+    assert received(ctx) == %{"kitsulan" => 1}
+  end
+
+  test "два устройства, Web Push и UnifiedPush, отметка NSFW и две пересылки в ЛС", ctx do
+    http(201)
+
+    {:ok, %{session: session}} =
+      call(ctx.conn, "kitsulan.identity.v1.IdentityService", "Login", %Id.LoginRequest{
+        username: "fox",
+        password: "пароль-лисы"
+      })
+
+    other = %{ctx | user: session.token}
+    assert {:ok, _} = set(ctx, %{ctx.sub | level: :NOTIFICATION_PREVIEW_TEXT})
+    check = begin_check(other, %{unified(other) | level: :NOTIFICATION_PREVIEW_SENDER})
+
+    assert {:error, "invalid_argument", _, _} =
+             set(other, %{check | level: :NOTIFICATION_PREVIEW_TEXT})
+
+    assert {:ok, _} = set(other, check)
+    assert status(other).level == :NOTIFICATION_PREVIEW_SENDER
+    assert status(ctx).level == :NOTIFICATION_PREVIEW_TEXT
+    mention(ctx)
+    assert Delivery.drain() == 2
+    data = [received(ctx), received(ctx)]
+    assert [full] = Enum.filter(data, &Map.has_key?(&1, "body"))
+    assert full["body"] =~ "secret"
+    sender = %{"kitsulan" => 1, "author" => full["author"], "sender_only" => true}
+    assert is_binary(full["author"])
+    assert sender in data
+    first = marked(ctx, ctx.public)
+    assert Delivery.drain() == 2
+    assert [received(ctx), received(ctx)] == [sender, sender]
+
+    {:ok, %{channel: dm}} =
+      call(
+        ctx.conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: ctx.owner_id},
+        token: ctx.user
+      )
+
+    assert {:ok, _} = privacy(ctx, :NOTIFICATION_PREVIEW_HIDDEN)
+    assert {:ok, _} = privacy(other, :NOTIFICATION_PREVIEW_TEXT)
+    second = marked(ctx, dm.channel_id, first)
+    assert Delivery.drain() == 2
+    assert Enum.sort([received(ctx), received(ctx)]) == Enum.sort([sender, %{"kitsulan" => 1}])
+    marked(ctx, dm.channel_id, second)
+    assert Delivery.drain() == 2
+    assert Enum.sort([received(ctx), received(ctx)]) == Enum.sort([sender, %{"kitsulan" => 1}])
+    marked(ctx, dm.channel_id)
+    assert Delivery.drain() == 2
+    assert Enum.sort([received(ctx), received(ctx)]) == Enum.sort([sender, %{"kitsulan" => 1}])
+  end
+
   test "подписка устройства, закрытое хранение и отзыв", ctx do
     refute status(ctx).subscribed
 

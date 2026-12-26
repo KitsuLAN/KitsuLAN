@@ -7,7 +7,30 @@ defmodule Kitsulan.Push do
 
   defp subscription(did), do: from(s in "web_push_subscriptions", where: s.device_id == ^did)
 
+  @levels %{
+    NOTIFICATION_PREVIEW_HIDDEN: 1,
+    NOTIFICATION_PREVIEW_SENDER: 2,
+    NOTIFICATION_PREVIEW_TEXT: 3
+  }
+  defp invalid_level, do: {:error, Error.invalid("level", "Выберите уровень предпросмотра")}
+
+  def set_level(did, level) when is_map_key(@levels, level) do
+    locked(did, fn ->
+      Repo.delete_all(challenge(did))
+      save_level(did, @levels[level])
+      Repo.update_all(subscription(did), set: [preview: @levels[level] == 3])
+      :ok
+    end)
+  end
+
+  def set_level(_, _), do: invalid_level()
+
+  defp save_level(did, level),
+    do:
+      Repo.update_all(from(d in Device, where: d.id == ^did), set: [notification_preview: level])
+
   def status(did) do
+    level = Repo.one(from d in Device, where: d.id == ^did, select: d.notification_preview) || 1
     cfg = Web.config()
     row = Repo.one(from s in subscription(did), select: map(s, [:preview, :sealed]))
 
@@ -25,6 +48,7 @@ defmodule Kitsulan.Push do
       endpoint_digest: digest,
       application_server_key: if(cfg, do: cfg.public, else: ""),
       subscribed: row != nil,
+      level: Kitsulan.Identity.V1.NotificationPreview.key(level),
       preview: (row && row.preview) || false
     }
   end
@@ -39,7 +63,14 @@ defmodule Kitsulan.Push do
     end)
   end
 
-  def set(did, r) do
+  def set(did, %{level: :NOTIFICATION_PREVIEW_UNSPECIFIED} = r) do
+    set(did, %{
+      r
+      | level: if(r.preview, do: :NOTIFICATION_PREVIEW_TEXT, else: :NOTIFICATION_PREVIEW_HIDDEN)
+    })
+  end
+
+  def set(did, %{level: level} = r) when is_map_key(@levels, level) do
     with %{public: key} = cfg <- Web.config(),
          true <- r.application_server_key == key and byte_size(r.auth) == 16,
          true <- Web.valid_key?(r.p256dh) do
@@ -48,6 +79,8 @@ defmodule Kitsulan.Push do
       _ -> invalid()
     end
   end
+
+  def set(_, _), do: invalid_level()
 
   defp invalid,
     do: {:error, Error.invalid("endpoint", "Проверьте адрес подписки и ключи Web Push")}
@@ -71,7 +104,7 @@ defmodule Kitsulan.Push do
   # согласия на предпросмотр требует новой проверки.
   defp digest(did, r, code) do
     :crypto.hash(:sha256, [
-      <<did::64, if(r.preview, do: 1, else: 0)>>,
+      <<did::64, @levels[r.level]>>,
       code,
       r.application_server_key,
       r.p256dh,
@@ -112,7 +145,7 @@ defmodule Kitsulan.Push do
     row = %{
       device_id: did,
       fingerprint: Web.fingerprint(cfg, r.endpoint),
-      preview: r.preview,
+      preview: @levels[r.level] == 3,
       sealed: Web.seal(cfg, did, r.p256dh <> r.auth <> r.endpoint)
     }
 
@@ -129,6 +162,7 @@ defmodule Kitsulan.Push do
         Repo.delete_all(challenge(did))
       end
 
+      save_level(did, @levels[r.level])
       Repo.delete_all(subscription(did))
 
       unless Repo.insert_all("web_push_subscriptions", [row], on_conflict: :nothing) == {1, nil},

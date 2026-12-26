@@ -212,6 +212,7 @@ defmodule Kitsulan.Message.V1.Message do
   field :webhook_id, 29, type: :fixed64, json_name: "webhookId"
   field :webhook_name, 30, type: :string, json_name: "webhookName"
   field :visit_inserted_at_ms, 31, type: :int64, json_name: "visitInsertedAtMs"
+  field :notification_nsfw, 32, type: :bool, json_name: "notificationNsfw"
 end
 
 defmodule Kitsulan.Message.V1.ThreadNotice do
@@ -554,6 +555,7 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
   field :forward, 8, type: Kitsulan.Message.V1.ForwardRef
   field :saved_media_id, 9, type: :fixed64, json_name: "savedMediaId"
   field :mention_reply_author, 10, type: :bool, json_name: "mentionReplyAuthor"
+  field :notification_nsfw, 11, type: :bool, json_name: "notificationNsfw"
 end
 
 defmodule Kitsulan.Message.V1.ForwardRef do

@@ -94,6 +94,11 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       V1.GetProfileImagesTicketResponse
 
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
+
+  rpc "SetNotificationPrivacy",
+      V1.SetNotificationPrivacyRequest,
+      V1.SetNotificationPrivacyResponse
+
   rpc "GetWebPush", V1.GetWebPushRequest, V1.GetWebPushResponse
   rpc "SetWebPush", V1.SetWebPushRequest, V1.SetWebPushResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
@@ -765,6 +770,11 @@ defmodule KitsulanWeb.Rpc.IdentityService do
           error
       end
     end
+  end
+
+  def set_notification_privacy(r, ctx) do
+    with :ok <- Kitsulan.Push.set_level(ctx.device.id, r.level),
+         do: {:ok, %V1.SetNotificationPrivacyResponse{}}
   end
 
   def get_web_push(_, ctx) do

@@ -76,6 +76,7 @@ defmodule Kitsulan.Messages.Message do
     # "channel_id", "message_id" (что переслали), "created_at", "edited_at" (мс; 0 — не правлено),
     # "content", "mention_user_ids", "mention_role_ids", "stickers", "embeds" — как у сообщения; файлы
     # снимка — вложения самой пересылки. nil — не пересылка.
+    field :notification_nsfw, :boolean, default: false
     field :forward, :map
 
     # Чужие торренты (Р357, `Kitsulan.Messages.Torrents`), которые сводит трекер сообщества: строковые

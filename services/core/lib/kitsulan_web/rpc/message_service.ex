@@ -491,6 +491,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
         reply_to_id: 0,
         attachments: attachments,
         stickers: [],
+        notification_nsfw: r.notification_nsfw or prepared.notification_nsfw,
         forward: snapshot
       }
 
@@ -507,6 +508,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
         r.channel_id,
         Map.merge(attrs, %{
           reply_to_id: r.reply_to_id,
+          notification_nsfw: r.notification_nsfw,
           mention_reply_author: r.mention_reply_author
         }),
         attrs.attachments

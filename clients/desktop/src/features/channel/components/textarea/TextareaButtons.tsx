@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {mailText} from '@app/kitsulan/auth/Email';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {transitionMobileTextareaButtonState} from '@app/features/channel/components/textarea/MobileTextareaButtonStateMachine';
 import {TextareaButton} from '@app/features/channel/components/textarea/TextareaButton';
@@ -37,6 +38,8 @@ const MOBILE_BUTTON_SWAP_MOTION: MotionAnimation = {
 };
 
 interface TextareaButtonsProps {
+	notificationNsfw?: boolean;
+	onToggleNsfw?: () => void;
 	disabled: boolean;
 	showAllButtons: boolean;
 	showGifButton: boolean;
@@ -66,6 +69,8 @@ export const TextareaButtons = React.forwardRef<HTMLDivElement, TextareaButtonsP
 	(
 		{
 			disabled,
+			notificationNsfw,
+			onToggleNsfw,
 			showAllButtons,
 			showGifButton,
 			showMemesButton,
@@ -119,6 +124,10 @@ export const TextareaButtons = React.forwardRef<HTMLDivElement, TextareaButtonsP
 		if (disabled) {
 			return null;
 		}
+		const nsfwLabel = mailText(
+			'NSFW · Скрыть содержимое этого сообщения в уведомлениях',
+			'NSFW · Hide this message’s content in notifications',
+		);
 		const buttonSwapMotion = getReducedMotionProps(MOBILE_BUTTON_SWAP_MOTION, Accessibility.useReducedMotion);
 		const shouldShowDesktopSendButton = showMessageSendButton;
 		const desktopSendDisabled = isSlowmodeActive || isOverLimit || (!hasContent && !hasAttachments);
@@ -130,6 +139,19 @@ export const TextareaButtons = React.forwardRef<HTMLDivElement, TextareaButtonsP
 				ref={ref}
 				data-flx="channel.textarea.textarea-buttons.button-container-dense"
 			>
+				{onToggleNsfw && !isEditingMessage && (
+					<button
+						type="button"
+						className={textareaButtonsStyles.nsfw}
+						aria-label={nsfwLabel}
+						title={nsfwLabel}
+						aria-pressed={notificationNsfw}
+						onMouseDown={(e) => e.preventDefault()}
+						onClick={onToggleNsfw}
+					>
+						NSFW
+					</button>
+				)}
 				{!isMobile && showAllButtons && (
 					<>
 						{showGifButton && (

@@ -9,7 +9,7 @@ import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {mailText as t} from '@app/kitsulan/auth/Email';
 import styles from '@app/kitsulan/auth/Email.module.css';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
-import type {GetWebPushResponse} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {type GetWebPushResponse, NotificationPreview as Level} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {observer} from 'mobx-react-lite';
 import {useEffect, useMemo, useState} from 'react';
 
@@ -48,13 +48,13 @@ export const WebPushSettings = observer(() => {
 		'serviceWorker' in navigator &&
 		!shouldDisableServiceWorkersForLocalDev();
 	useEffect(() => {
-		if (!browser || !token) return;
+		setState(undefined);
+		if (!token) return;
 		const controller = new AbortController();
 		const changed = (e: MessageEvent) => {
 			if (e.data?.type === 'KITSULAN_PUSH_CHANGED') setStale(true);
 		};
 		navigator.serviceWorker?.addEventListener('message', changed);
-		setState(undefined);
 		setError('');
 		setStale(false);
 		void (async () => {
@@ -75,8 +75,22 @@ export const WebPushSettings = observer(() => {
 			navigator.serviceWorker?.removeEventListener('message', changed);
 		};
 	}, [api, browser, supported, token]);
-	if (!state || (!state.applicationServerKey.length && !state.subscribed)) return null;
-	const update = async (enabled: boolean, preview = false) => {
+	if (!state) return null;
+	const changeLevel = async (level: Level) => {
+		if (busy || !token) return;
+		setBusy(true);
+		setError('');
+		try {
+			await api.setNotificationPrivacy({level});
+			const updated = await api.getWebPush({});
+			if (token === SessionManager.token) setState(updated);
+		} catch {
+			setError(t('Не удалось изменить уровень уведомлений.', 'Could not change notification privacy.'));
+		} finally {
+			setBusy(false);
+		}
+	};
+	const update = async (enabled: boolean) => {
 		if (busy) return;
 		setBusy(true);
 		setError('');
@@ -121,7 +135,8 @@ export const WebPushSettings = observer(() => {
 						applicationServerKey: key,
 						auth: new Uint8Array(auth),
 						p256dh: new Uint8Array(p256dh),
-						preview,
+						level: state.level,
+						preview: state.level === Level.TEXT,
 					});
 				} catch (e) {
 					if (!prior) await sub.unsubscribe();
@@ -144,47 +159,54 @@ export const WebPushSettings = observer(() => {
 	const available = supported && state.applicationServerKey.length > 0;
 	return (
 		<section className={styles.form}>
-			<strong>Web Push</strong>
-			<p>
-				{t(
-					'Личные сообщения и упоминания, когда вы не в сети. Служба браузера видит время доставки и адрес подписки. Текст скрыт по умолчанию.',
-					'Direct messages and mentions while offline. Your browser’s push service sees delivery times and the subscription endpoint. Message previews are off by default.',
-				)}
-			</p>
-			{!available && (
-				<p>
-					{t(
-						'Нужны включённый Web Push на сервере и браузер с поддержкой уведомлений в рабочей HTTPS-сборке.',
-						'Requires Web Push on the server and a supported browser running the production client over HTTPS.',
-					)}
-				</p>
-			)}
-			<Switch
-				label={t('Уведомления в этом браузере', 'Push to this browser')}
-				value={state.subscribed}
-				disabled={busy || (!available && !state.subscribed)}
-				onChange={(v) => void update(v)}
-			/>
-			{state.subscribed &&
-				available &&
-				(stale ? (
-					<div className={styles.actions}>
-						<Button disabled={busy} onClick={() => void update(true)}>
-							{t('Обновить подписку', 'Refresh subscription')}
-						</Button>
-					</div>
-				) : (
-					<Switch
-						label={t('Показывать имя и начало сообщения', 'Show sender and message preview')}
-						description={t(
-							'Содержимое может быть видно на экране блокировки.',
-							'Content may appear on your lock screen.',
+			<strong>{t('Содержимое уведомлений на этом устройстве', 'Notification content on this device')}</strong>
+			{([
+				[Level.HIDDEN, t('Только факт сообщения', 'New message only')],
+				[Level.SENDER, t('Имя отправителя', 'Sender name')],
+				[Level.TEXT, t('Имя и текст', 'Sender and text')],
+			] as const).map(([level, label]) => (
+				<label key={level} className={styles.option}>
+					<input type="radio" name="notification-preview" checked={state.level === level}
+						disabled={busy} onChange={() => void changeLevel(level)} />
+					{label}
+				</label>
+			))}
+			<p>{t(
+				'Для сообщений NSFW текст и медиа скрыты всегда. Чтобы полностью скрыть уведомления на экране блокировки, отключите их в системных настройках уведомлений для браузера или приложения.',
+				'NSFW messages never show text or media. To hide notifications on the lock screen, turn them off for your browser or app in system notification settings.',
+			)}</p>
+			{browser && (state.applicationServerKey.length > 0 || state.subscribed) && (
+				<>
+					<strong>Web Push</strong>
+					<p>
+						{t(
+							'Личные сообщения и упоминания, когда вы не в сети. Служба браузера видит время доставки и адрес подписки. Текст скрыт по умолчанию.',
+							'Direct messages and mentions while offline. Your browser’s push service sees delivery times and the subscription endpoint. Message previews are off by default.',
 						)}
-						value={state.preview}
-						disabled={busy}
-						onChange={(v) => void update(true, v)}
+					</p>
+					{!available && (
+						<p>
+							{t(
+								'Нужны включённый Web Push на сервере и браузер с поддержкой уведомлений в рабочей HTTPS-сборке.',
+								'Requires Web Push on the server and a supported browser running the production client over HTTPS.',
+							)}
+						</p>
+					)}
+					<Switch
+						label={t('Уведомления в этом браузере', 'Push to this browser')}
+						value={state.subscribed}
+						disabled={busy || (!available && !state.subscribed)}
+						onChange={(v) => void update(v)}
 					/>
-				))}
+					{state.subscribed && available && stale && (
+						<div className={styles.actions}>
+							<Button disabled={busy} onClick={() => void update(true)}>
+								{t('Обновить подписку', 'Refresh subscription')}
+							</Button>
+						</div>
+					)}
+				</>
+			)}
 			{error && (
 				<p role="alert" className={styles.error}>
 					{error}
