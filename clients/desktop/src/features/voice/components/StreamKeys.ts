@@ -35,3 +35,22 @@ export function parseStreamKey(streamKey: string): ParsedStreamKey | null {
 	}
 	return null;
 }
+
+/** The viewer preference only affects unwatched remote tiles, never a subscription. */
+export function isScreenShareVisible(
+	connectionId: string,
+	options: {
+		guildId: string | null;
+		channelId: string;
+		localConnectionId: string | null;
+		viewerStreamKeys: ReadonlyArray<string>;
+		showMyOwnScreenShare: boolean;
+		showScreenSharePreviews: boolean;
+	},
+): boolean {
+	if (connectionId && connectionId === options.localConnectionId) return options.showMyOwnScreenShare;
+	if (options.showScreenSharePreviews) return true;
+	return Boolean(connectionId) && options.viewerStreamKeys.includes(
+		getStreamKey(options.guildId, options.channelId, connectionId),
+	);
+}

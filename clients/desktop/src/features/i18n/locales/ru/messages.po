@@ -41559,3 +41559,9 @@ msgstr "Входящий видеозвонок от {name}"
 #: src/features/voice/components/popout/PoppedOutOverlay.tsx
 msgid "Stage is popped out"
 msgstr "Трибуна открыта в отдельном окне"
+
+#. Toggle label in the mobile video settings bottom sheet. Controls whether screen share previews are shown in the grid.
+#: src/features/voice/components/bottomsheets/VoiceSettingsBottomSheets.tsx
+#: src/features/voice/components/VoiceSettingsMenus.tsx
+msgid "Show screen share previews"
+msgstr "Показывать превью демонстраций экрана"

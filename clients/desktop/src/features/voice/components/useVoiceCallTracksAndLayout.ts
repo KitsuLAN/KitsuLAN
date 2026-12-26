@@ -3,7 +3,7 @@
 import type {Channel} from '@app/features/channel/models/Channel';
 import Users from '@app/features/user/state/Users';
 import * as VoiceCallLayoutCommands from '@app/features/voice/commands/VoiceCallLayoutCommands';
-import {parseStreamKey} from '@app/features/voice/components/StreamKeys';
+import {isScreenShareVisible, parseStreamKey} from '@app/features/voice/components/StreamKeys';
 import {usePinnedTrackRef} from '@app/features/voice/components/usePinnedTrackRef';
 import {
 	dedupeScreenShareTracks,
@@ -357,13 +357,30 @@ export function useVoiceCallTracksAndLayout({channel, expandedUserIds}: UseVoice
 		() => [...filteredCameraTracks].sort(compareTracks),
 		[filteredCameraTracks, compareTracks],
 	);
+	const showScreenSharePreviews = VoiceSettings.showScreenSharePreviews;
 	const showMyOwnScreenShare = VoiceSettings.showMyOwnScreenShare;
 	const visibleScreenShareTracks = useMemo(() => {
-		if (showMyOwnScreenShare || !localConnectionId) return screenShareTracksWithVirtual;
-		return screenShareTracksWithVirtual.filter(
-			(trackRef) => parseVoiceParticipantIdentity(trackRef.participant.identity).connectionId !== localConnectionId,
+		if (showScreenSharePreviews && showMyOwnScreenShare) return screenShareTracksWithVirtual;
+		const options = {
+			guildId: channel.guildId ?? null,
+			channelId: channel.id,
+			localConnectionId,
+			viewerStreamKeys,
+			showMyOwnScreenShare,
+			showScreenSharePreviews,
+		};
+		return screenShareTracksWithVirtual.filter(({participant}) =>
+			isScreenShareVisible(parseVoiceParticipantIdentity(participant.identity).connectionId, options),
 		);
-	}, [screenShareTracksWithVirtual, showMyOwnScreenShare, localConnectionId]);
+	}, [
+		screenShareTracksWithVirtual,
+		showScreenSharePreviews,
+		showMyOwnScreenShare,
+		localConnectionId,
+		viewerStreamKeys,
+		channel.guildId,
+		channel.id,
+	]);
 	const sortedScreenShareTracksWithVirtual = useMemo(
 		() => [...visibleScreenShareTracks].sort(compareTracks),
 		[visibleScreenShareTracks, compareTracks],

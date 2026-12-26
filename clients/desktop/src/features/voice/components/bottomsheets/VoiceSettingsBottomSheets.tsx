@@ -75,6 +75,11 @@ const SHOW_MY_SCREEN_SHARE_DESCRIPTOR = msg({
 	comment:
 		'Toggle label in the mobile video settings bottom sheet. Controls whether the local screen share tile is in the call view.',
 });
+const SHOW_SCREEN_SHARE_PREVIEWS_DESCRIPTOR = msg({
+	message: 'Show screen share previews',
+	comment:
+		'Toggle label in the mobile video settings bottom sheet. Controls whether screen share previews are shown in the grid.',
+});
 const SHOW_NON_VIDEO_PARTICIPANTS_DESCRIPTOR = msg({
 	message: 'Show non-video participants',
 	comment:
@@ -367,7 +372,7 @@ export const VoiceMoreOptionsBottomSheet: React.FC<VoiceMoreOptionsBottomSheetPr
 		else VoiceCallLayoutCommands.setLayoutMode('grid');
 	};
 	const menuGroups: Array<MenuGroupType> = [];
-	const displayItems = [
+	const displayItems: Array<MenuSheetItem> = [
 		{
 			icon: (
 				<GridViewIcon
@@ -404,6 +409,17 @@ export const VoiceMoreOptionsBottomSheet: React.FC<VoiceMoreOptionsBottomSheetPr
 			onClick: () => {
 				VoiceSettingsCommands.update({showMyOwnScreenShare: !voiceSettings.showMyOwnScreenShare});
 			},
+		},
+		{
+			icon: (
+				<MembersIcon
+					className={sharedStyles.icon}
+					data-flx="voice.voice-settings-bottom-sheets.voice-more-options-bottom-sheet.members-icon.show-screen-share-previews"
+				/>
+			),
+			label: i18n._(SHOW_SCREEN_SHARE_PREVIEWS_DESCRIPTOR),
+			checked: voiceSettings.showScreenSharePreviews,
+			onChange: (checked: boolean) => VoiceSettingsCommands.update({showScreenSharePreviews: checked}),
 		},
 		{
 			icon: (

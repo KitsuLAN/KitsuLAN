@@ -41380,3 +41380,9 @@ msgstr "Incoming video call from {name}"
 #: src/features/voice/components/popout/PoppedOutOverlay.tsx
 msgid "Stage is popped out"
 msgstr "Stage is popped out"
+
+#. Toggle label in the mobile video settings bottom sheet. Controls whether screen share previews are shown in the grid.
+#: src/features/voice/components/bottomsheets/VoiceSettingsBottomSheets.tsx
+#: src/features/voice/components/VoiceSettingsMenus.tsx
+msgid "Show screen share previews"
+msgstr "Show screen share previews"

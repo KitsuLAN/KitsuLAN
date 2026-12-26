@@ -190,3 +190,23 @@ test('confirmed video starts request camera, cancellation never does', async () 
 	await f.dialogs[0].props.onPrimary();
 	assert.deepEqual(f.cameras, [true]);
 });
+
+for (const guildId of [null, 'guild']) {
+	test(`viewer can hide other previews independently of local and watched shares (guild=${guildId})`, () => {
+		const {isScreenShareVisible, getStreamKey} = load('components/StreamKeys.ts', {AppConstants: {ME: '@me'}});
+		const options = {
+			guildId, channelId: 'call', localConnectionId: 'local',
+			viewerStreamKeys: [getStreamKey(guildId, 'call', 'watching'), getStreamKey(guildId, 'other', 'remote')],
+			showScreenSharePreviews: false, showMyOwnScreenShare: true,
+		};
+		const tracks = ['local', 'watching', 'remote'];
+		const visible = overrides => tracks.filter(id => isScreenShareVisible(id, {...options, ...overrides}));
+		assert.deepEqual(visible({}), ['local', 'watching']);
+		assert.deepEqual(visible({showMyOwnScreenShare: false}), ['watching']);
+		assert.deepEqual(visible({showScreenSharePreviews: true, showMyOwnScreenShare: false}), ['watching', 'remote']);
+		assert.deepEqual(visible({showScreenSharePreviews: true}), tracks);
+		assert.deepEqual(visible({viewerStreamKeys: []}), ['local']);
+		assert.deepEqual(visible({localConnectionId: null}), ['watching']);
+		assert.equal(isScreenShareVisible('', options), false);
+	});
+}
