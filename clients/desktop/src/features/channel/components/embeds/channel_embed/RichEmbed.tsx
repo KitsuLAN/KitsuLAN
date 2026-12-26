@@ -29,6 +29,7 @@ import {
 	embedAllowsMarkdown,
 	formatResponsiveEmbedWidth,
 } from '@app/features/channel/components/embeds/EmbedRenderUtils';
+import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
 import {MessageEmbedTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {EmbedMedia} from '@fluxer/schema/src/domains/message/EmbedSchemas';
@@ -66,6 +67,8 @@ export const RichEmbed: FC<EmbedProps> = observer(
 				data-search-highlight-scope="message"
 				style={{
 					borderInlineStart: `4px solid ${getBorderColor(embed.color)}`,
+					// Percentage-sized mosaic tiles need an intrinsic width even for a short title.
+					inlineSize: showGallery ? remFromPx(EMBED_MEDIA_MAX_WIDTH) : undefined,
 					maxWidth: formatResponsiveEmbedWidth(useNarrowWidth ? EMBED_MEDIA_MAX_WIDTH : EMBED_TEXT_OUTER_WIDTH),
 				}}
 				data-flx="channel.embeds.embed.rich-embed.embed"

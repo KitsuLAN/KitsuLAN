@@ -77,3 +77,27 @@ test('repeated hashes, other URLs, suppressed previews and unavailable files', (
 	const denied = embeds({}, cards, {attachmentUrl: () => null});
 	assert.deepEqual(shared.collectGalleryImages({embedList: denied, embedIndex: 0}), []);
 });
+
+test('short titles do not shrink gallery tiles, single previews keep their intrinsic width', async () => {
+	const React = await import('react');
+	const empty = () => null;
+	const {RichEmbed} = load(channel + 'embeds/channel_embed/RichEmbed.tsx', {
+		react: React,
+		'jsx-runtime': jsx,
+		'mobx-react-lite': {observer: (component) => component},
+		clsx: {clsx: () => ''},
+		ChannelConstants: {MessageEmbedTypes: {ARTICLE: 'article'}},
+		ChannelEmbedShared: {...shared, getBorderColor: () => 'black', useFreshGalleryImages: (items) => items},
+		RemFromPx: {remFromPx: (px) => px / 16 + 'rem'},
+		EmbedRenderUtils: {embedAllowsMarkdown: () => false, formatResponsiveEmbedWidth: () => 'min(100%, 27rem)'},
+		EmbedParts: new Proxy({}, {get: () => empty}),
+		EmbedMediaRenderer: {EmbedMediaRenderer: empty},
+		AttachmentMosaic: {AttachmentMosaic: empty},
+	});
+	const render = (count) => {
+		const items = embeds({}, Array.from({length: count}, (_, i) => makeCard(i)), known);
+		return renderToStaticMarkup(createElement(RichEmbed, {message: {embeds: items}, embed: items[0], embedIndex: 0}));
+	};
+	assert.match(render(20), /inline-size:27rem/);
+	assert.doesNotMatch(render(1), /inline-size:/);
+});

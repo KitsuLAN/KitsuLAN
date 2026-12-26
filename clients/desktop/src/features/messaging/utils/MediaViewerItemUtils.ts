@@ -39,7 +39,8 @@ export function attachmentToViewerItem(
 		contentHash: attachment.content_hash,
 		attachmentId: attachment.id,
 		filename: attachment.filename,
-		fileSize: attachment.size,
+		// Embed galleries use zero when the source reports no byte count.
+		fileSize: attachment.size || undefined,
 		contentType: attachment.content_type,
 		duration: attachment.duration,
 		expiresAt: attachment.expires_at ?? null,
