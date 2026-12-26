@@ -19,7 +19,6 @@ import {StreamerModeNagbar} from '@app/features/app/components/layout/app_layout
 import {TermsAcceptanceNagbar} from '@app/features/app/components/layout/app_layout/nagbars/TermsAcceptanceNagbar';
 import {UnclaimedAccountNagbar} from '@app/features/app/components/layout/app_layout/nagbars/UnclaimedAccountNagbar';
 import {VoiceSessionRestoreNagbar} from '@app/features/app/components/layout/app_layout/nagbars/VoiceSessionRestoreNagbar';
-import {WindowsFontNagbar} from '@app/features/app/components/layout/app_layout/nagbars/WindowsFontNagbar';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {SoftwareEncoderNagbar} from '@app/features/voice/components/SoftwareEncoderNagbar';
 import {observer} from 'mobx-react-lite';
@@ -59,7 +58,6 @@ const NAGBARS: Record<NagbarType, NagbarEntry> = {
 	[NagbarType.VOICE_SESSION_RESTORE]: {Component: VoiceSessionRestoreNagbar},
 	[NagbarType.SOFTWARE_ENCODER]: {Component: SoftwareEncoderNagbar},
 	[NagbarType.STREAMER_MODE]: {Component: StreamerModeNagbar},
-	[NagbarType.WINDOWS_FONT]: {Component: WindowsFontNagbar},
 	[NagbarType.CUSTOM_CSS_OFF]: {Component: CustomCssOffNagbar},
 };
 

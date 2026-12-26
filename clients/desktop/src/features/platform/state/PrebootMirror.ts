@@ -8,6 +8,7 @@ import {
 	ZOOM_PREBOOT_MIRROR_STORAGE_KEY,
 } from '@fluxer/desktop_ipc/src/StorageContract';
 
+export const APP_FONT_PREBOOT_MIRROR_STORAGE_KEY = 'fluxer:appearance:app-font-preboot';
 export const AUTH_SHELL_HINT_STORAGE_KEY = 'fluxer:ui:auth-shell-hint';
 export const PREBOOT_NETWORK_HINT_STORAGE_KEY = 'fluxer:preboot:network';
 export {GATEWAY_PREBOOT_SESSION_STORAGE_KEY, ZOOM_PREBOOT_MIRROR_STORAGE_KEY};
@@ -19,6 +20,7 @@ export const PREBOOT_MIRROR_KEYS: ReadonlyArray<string> = Object.freeze([
 	AppStorageKey.AUTH_SESSION_TOKEN,
 	AppStorageKey.AUTH_SESSION_USER_ID,
 	AppStorageKey.THEME_PREBOOT_MIRROR,
+	APP_FONT_PREBOOT_MIRROR_STORAGE_KEY,
 	ZOOM_PREBOOT_MIRROR_STORAGE_KEY,
 	GATEWAY_PREBOOT_SESSION_STORAGE_KEY,
 	AUTH_SHELL_HINT_STORAGE_KEY,
