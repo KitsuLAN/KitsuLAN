@@ -62,8 +62,6 @@ function focusEditingInput(request: EditingFocusRequest): boolean | null {
 	}
 	if (request.enterKeyboardMode === true) {
 		KeyboardMode.enterKeyboardMode(true);
-	} else {
-		KeyboardMode.exitKeyboardMode();
 	}
 	if (request.composer != null) {
 		request.composer.focus();

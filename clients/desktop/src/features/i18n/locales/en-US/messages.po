@@ -18730,8 +18730,8 @@ msgstr "Let screen readers announce new messages as they arrive in the open chan
 
 #. Label in the accessibility tab.
 #: src/features/user/components/modals/tabs/AccessibilityTab.tsx
-msgid "Let screen readers announce new messages as they arrive in the open channel. Notification sounds are unaffected."
-msgstr "Let screen readers announce new messages as they arrive in the open channel. Notification sounds are unaffected."
+msgid "Announce new messages in the open chat. For other chats, announce direct messages and mentions using this device’s notification privacy settings. Notification sounds are unaffected."
+msgstr "Announce new messages in the open chat. For other chats, announce direct messages and mentions using this device’s notification privacy settings. Notification sounds are unaffected."
 
 #. Helper text for the "Off" explicit content filter option in the community moderation settings tab. Means leave moderation to members.
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
@@ -41386,3 +41386,88 @@ msgstr "Stage is popped out"
 #: src/features/voice/components/VoiceSettingsMenus.tsx
 msgid "Show screen share previews"
 msgstr "Show screen share previews"
+
+#. Screen reader announcement for one new message in the open channel. authorName is who sent it, messageText is a short preview of the message.
+#: src/features/channel/components/NewMessageAnnouncer.tsx
+msgid "{authorName}: {messageText}"
+msgstr "{authorName}: {messageText}"
+
+#. Screen reader fragment listing the files attached to a message. count is the number of files, fileNames is a comma separated list of their names or descriptions.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "{count, plural, one {# attachment} other {# attachments}}: {fileNames}"
+msgstr "{count, plural, one {# attachment} other {# attachments}}: {fileNames}"
+
+#. Screen reader fragment for link previews (embeds) without a title on a message. count is the number.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "{count, plural, one {# link preview} other {# link previews}}"
+msgstr "{count, plural, one {# link preview} other {# link previews}}"
+
+#. Screen reader announcement when several new messages arrive in the open channel at once. count is how many, authorName and messageText describe the newest one.
+#: src/features/channel/components/NewMessageAnnouncer.tsx
+msgid "{count, plural, one {# new message} other {# new messages}}, latest from {authorName}: {messageText}"
+msgstr "{count, plural, one {# new message} other {# new messages}}, latest from {authorName}: {messageText}"
+
+#. Screen reader fragment listing the stickers on a message. count is the number of stickers, stickerNames is a comma separated list of their names.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "{count, plural, one {# sticker} other {# stickers}}: {stickerNames}"
+msgstr "{count, plural, one {# sticker} other {# stickers}}: {stickerNames}"
+
+#. Screen reader fragment for one reaction on a message, such as "thumbsup, 2 reactions". emojiName is the emoji name, count is how many people reacted with it.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "{emojiName}, {count, plural, one {# reaction} other {# reactions}}"
+msgstr "{emojiName}, {count, plural, one {# reaction} other {# reactions}}"
+
+#. Screen reader label for the vertical list of communities and direct messages on the left edge of the app.
+#: src/features/app/components/layout/GuildsLayout.tsx
+msgid "Communities sidebar"
+msgstr "Communities sidebar"
+
+#. Screen reader fragment for a message that has been edited. Lowercase because it appears inside a longer sentence.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "edited"
+msgstr "edited"
+
+#. Screen reader fragment for a link preview (embed) on a message. title is the title of the linked page or post.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "link preview: {title}"
+msgstr "link preview: {title}"
+
+#. Screen reader label for the row of buttons (react, reply, more) shown on a focused or hovered message.
+#: src/features/channel/components/MessageActionBar.tsx
+msgid "Message actions"
+msgstr "Message actions"
+
+#. Screen reader label for the list of messages in a community channel or thread. Preserve {channelName}; it is inserted by code.
+#: src/features/channel/components/ChannelMessages.tsx
+msgid "Messages in {channelName}"
+msgstr "Messages in {channelName}"
+
+#. Screen reader label for the list of messages in a direct message or group. recipientName is the person or group name.
+#: src/features/channel/components/ChannelMessages.tsx
+msgid "Messages with {recipientName}"
+msgstr "Messages with {recipientName}"
+
+#. Keyboard shortcut action label shown in the shortcuts list and keybind editor. The sections are the community list, the channel list, your user area, the messages, the message composer and the member list. Keep short, sentence case.
+#: src/features/input/state/input_keybind/shared.ts
+msgid "Move between sections of the app"
+msgstr "Move between sections of the app"
+
+#. Screen reader fragment in the spoken summary of a message that replies to another message. Lowercase because it appears inside a longer sentence. authorName is who wrote the message being replied to.
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "replying to {authorName}"
+msgstr "replying to {authorName}"
+
+#. Skip link for keyboard and screen reader users. Moves focus to the box where you type a message.
+#: src/app/SkipToContentLink.tsx
+msgid "Skip to message composer"
+msgstr "Skip to message composer"
+
+#. Skip link for keyboard and screen reader users. Moves focus to the newest message in the open channel.
+#: src/app/SkipToContentLink.tsx
+msgid "Skip to messages"
+msgstr "Skip to messages"
+
+#. Screen reader fragment for a thread started from a message. threadName is the thread name, messageCount is text such as "4 messages".
+#: src/features/messaging/utils/MessageAccessibleName.ts
+msgid "thread {threadName}, {messageCount}"
+msgstr "thread {threadName}, {messageCount}"

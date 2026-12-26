@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
+import Accessibility from '@app/features/accessibility/state/Accessibility';
+import ScreenReaderAnnouncements from '@app/features/accessibility/state/ScreenReaderAnnouncements';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Accounts from '@app/features/auth/state/Accounts';
 import Authentication from '@app/features/auth/state/Authentication';
@@ -279,7 +281,10 @@ class NotificationState {
 		} else {
 			NotificationUtils.playNotificationSoundIfEnabled();
 		}
-		if (!this.browserNotificationsEnabled) {
+		const announce = Accessibility.screenReaderAnnounceNewMessages &&
+			this.isFocusedForNotifications() && !Modal.hasModalOpen() &&
+			this.isMessageMentionLike(channel, data.messageRecord, data.currentUser);
+		if (!this.browserNotificationsEnabled && !announce) {
 			return;
 		}
 		const token = SessionManager.token;
@@ -288,6 +293,12 @@ class NotificationState {
 			GuildMatureContentAgree.isGatedContent({channelId: channel.id, guildId: channel.guildId ?? null}), i18n.locale,
 		);
 		if (SessionManager.token !== token || Relationships.isBlocked(user.id) || LocalPresence.getStatus() === StatusTypes.DND) return;
+		// Never announce more than this device permits in a notification.
+		if (announce && Accessibility.screenReaderAnnounceNewMessages && this.isFocusedForNotifications() &&
+			!this.isViewingChannel(channel.id) && !Modal.hasModalOpen() && !StreamerMode.shouldDisableNotifications) {
+			ScreenReaderAnnouncements.announce(body);
+		}
+		if (!this.browserNotificationsEnabled) return;
 		const notificationUrl =
 			channel.guildId && channel.guildId !== ME
 				? Routes.channelMessage(channel.guildId, channel.id, message.id)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {EMOJIS_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {useSearchInputAutofocus} from '@app/features/app/hooks/useSearchInputAutofocus';
 import {useShouldAnimate} from '@app/features/app/hooks/useShouldAnimate';
@@ -211,6 +212,8 @@ export const MobileEmojiPicker = observer(
 							>
 								<div
 									ref={rowListRef}
+									role="grid"
+									aria-label={i18n._(EMOJIS_DESCRIPTOR)}
 									style={{position: 'relative', flexShrink: 0, height: `${contentHeight}px`}}
 									data-flx="channel.mobile-emoji-picker.row-list"
 								>

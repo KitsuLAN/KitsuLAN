@@ -58,7 +58,7 @@ const PREVIEW_BUTTON_DESCRIPTOR = msg({
 
 const LET_SCREEN_READERS_ANNOUNCE_NEW_MESSAGES_AS_THEY_DESCRIPTOR = msg({
 	message:
-		'Let screen readers announce new messages as they arrive in the open channel. Notification sounds are unaffected.',
+		'Announce new messages in the open chat. For other chats, announce direct messages and mentions using this device’s notification privacy settings. Notification sounds are unaffected.',
 	comment: 'Label in the accessibility tab.',
 });
 
