@@ -57,7 +57,19 @@ function channelLabel(channel: DirectoryChannel) {
 	return kind + ' · ' + channel.name;
 }
 
-function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; busy: boolean; close: () => void}) {
+function Application({
+	card,
+	run,
+	busy,
+	paused,
+	close,
+}: {
+	card: DirectoryCard;
+	run: Run;
+	busy: boolean;
+	paused: boolean;
+	close: () => void;
+}) {
 	const [channels, setChannels] = useState<DirectoryChannel[]>();
 	const [previewId, setPreviewId] = useState(card.preview?.channelId ?? 0n);
 	useEffect(() => {
@@ -82,7 +94,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 	const [description, setDescription] = useState(card.details?.description ?? '');
 	const [error, setError] = useState('');
 	async function submit() {
-		if (!channels || (previewId && !preview)) return;
+		if (paused || busy || !channels || (previewId !== 0n && !preview)) return;
 		const values = tags
 			.split(',')
 			.map((s) => s.trim().toLowerCase())
@@ -187,7 +199,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 			</p>
 			{error && <p role="alert">{error}</p>}
 			<div className={styles.actions}>
-				<Button small type="submit" disabled={busy || !channels || (previewId !== 0n && !preview)}>
+				<Button small type="submit" disabled={paused || busy || !channels || (previewId !== 0n && !preview)}>
 					{t('Отправить на проверку', 'Submit for review')}
 				</Button>
 				<Button small type="button" variant="secondary" disabled={busy} onClick={close}>
@@ -274,8 +286,8 @@ function Listing({
 					)}
 				</div>
 			)}
-			{action === 'edit' && !paused ? (
-				<Application card={card} busy={busy} run={run} close={() => setAction(undefined)} />
+			{action === 'edit' ? (
+				<Application card={card} paused={paused} busy={busy} run={run} close={() => setAction(undefined)} />
 			) : (
 				<>
 					{details && (
