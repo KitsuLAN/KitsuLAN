@@ -20,3 +20,21 @@ export function browserNotification(raw: string | undefined, language: string) {
 		return null;
 	}
 }
+
+// On macOS Chrome can finish showNotification before the OS lists the new banner.
+// Keep push.waitUntil alive for the visibility check without posting a second banner.
+export async function showMessageNotification(
+	registration: Pick<ServiceWorkerRegistration, 'showNotification'>,
+	message: {title: string; body: string},
+	origin: string,
+	userAgent: string,
+): Promise<void> {
+	await registration.showNotification(message.title, {
+		body: message.body,
+		tag: 'kitsulan-unread',
+		data: {url: origin + '/'},
+	});
+	if (userAgent.includes('Macintosh') && userAgent.includes('Chrome/')) {
+		await new Promise<void>((resolve) => setTimeout(resolve, 150));
+	}
+}

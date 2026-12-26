@@ -1182,7 +1182,9 @@ impl Gateway {
             // Последняя подписка на список по гильдии; пустая — отписаться. Отписка без
             // подписки — не кадр.
             Some(client_frame::Kind::SubscribeMemberList(sub)) => {
-                if self.member_lists.get(&sub.guild_id) == Some(&bytes) {
+                // Р372: повтор тех же диапазонов с row_ops запрашивает полное окно
+                // после потери базы изменений или возврата в канал.
+                if !sub.row_ops && self.member_lists.get(&sub.guild_id) == Some(&bytes) {
                     return;
                 }
                 if sub.ranges.is_empty() {

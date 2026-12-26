@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {browserNotification} from '@app/kitsulan/push/BrowserNotification';
+import {browserNotification, showMessageNotification} from '@app/kitsulan/push/BrowserNotification';
 import {
 	getNotificationAlertOptions,
 	isMobileOrTabletUserAgent,
@@ -347,11 +347,7 @@ self.addEventListener('push', (event: PushEvent) => {
 			await ensureServiceWorkerReady;
 			const privatePush = browserNotification(event.data?.text(), self.navigator.language);
 			if (privatePush) {
-				await self.registration.showNotification(privatePush.title, {
-					body: privatePush.body,
-					tag: 'kitsulan-unread',
-					data: {url: self.location.origin + '/'},
-				});
+				await showMessageNotification(self.registration, privatePush, self.location.origin, self.navigator.userAgent);
 				return;
 			}
 			let raw: unknown;

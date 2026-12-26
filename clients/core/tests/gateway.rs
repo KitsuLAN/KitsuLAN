@@ -1884,6 +1884,28 @@ fn thread_subscriptions_are_resent_after_resumed_and_unsubscribe_forgets() {
 }
 
 #[test]
+fn legacy_member_list_deduplicates_but_row_ops_can_resync() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let ordered = subscribe(1, 10, &[(0, 99)]);
+    let mut legacy = ClientFrame::decode(ordered.as_slice()).unwrap();
+    let Some(client_frame::Kind::SubscribeMemberList(sub)) = &mut legacy.kind else {
+        unreachable!()
+    };
+    sub.row_ops = false;
+    let legacy = legacy.encode_to_vec();
+    assert_eq!(g.handle(30, Input::Send(legacy.clone())).len(), 1);
+    assert!(g.handle(31, Input::Send(legacy)).is_empty());
+    for at in 32..35 {
+        assert_eq!(
+            sent_bytes(&g.handle(at, Input::Send(ordered.clone()))),
+            vec![ordered.clone()]
+        );
+    }
+    assert_eq!(sent_bytes(&resume(&mut g, 40)), vec![ordered]);
+}
+
+#[test]
 fn member_list_subscription_keeps_to_the_budget_and_waits_for_live_session() {
     let mut g = gateway();
     // До сессии и во время входа — только запомнить.
@@ -1899,8 +1921,11 @@ fn member_list_subscription_keeps_to_the_budget_and_waits_for_live_session() {
     let out = g.handle(20, Input::Frame(synced(1, vec![])));
     assert_eq!(sent_bytes(&out), vec![early.clone()]);
 
-    // Та же подписка ещё раз — не кадр; новый диапазон — кадр.
-    assert!(g.handle(30, Input::Send(early)).is_empty());
+    // Повтор с row_ops восстанавливает окно даже при неизменных диапазонах.
+    assert_eq!(
+        sent_bytes(&g.handle(30, Input::Send(early.clone()))),
+        vec![early]
+    );
     let scrolled = subscribe(1, 10, &[(100, 199)]);
     assert_eq!(g.handle(31, Input::Send(scrolled)).len(), 1);
 
