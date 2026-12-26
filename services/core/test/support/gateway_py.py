@@ -23,8 +23,13 @@ async def on_ready():
 @client.event
 async def on_message(message):
     if message.channel.id == channel and message.content == "py-live" and message.author == client.user:
-        print("OK", flush=True)
-        await client.close()
+        print("LIVE", flush=True)
+
+
+@client.event
+async def on_resumed():
+    print("RESUMED", flush=True)
+    await client.close()
 
 
 async def main():

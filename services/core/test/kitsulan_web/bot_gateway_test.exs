@@ -172,7 +172,170 @@ defmodule KitsulanWeb.BotGatewayTest do
     WS.close(ws)
   end
 
-  test "идентификация и пульс, нет повтора, отключение по отзыву токена", c do
+  defp resumable(c, intents \\ 33281) do
+    allow(c)
+    ws = frame(hello(c), 2, %{token: c.token, intents: intents})
+    {ws, %{"t" => "READY", "d" => %{"session_id" => sid}}} = WS.recv(ws)
+    {ws, %{"t" => "GUILD_CREATE", "s" => seq}} = WS.recv(ws)
+    [pid] = :pg.get_members(Kitsulan.BotEvents, {:session, sid})
+    {ws, pid, %{token: c.token, session_id: sid, seq: seq}}
+  end
+
+  defp disconnect(ws, pid) do
+    WS.close(ws)
+
+    assert Enum.any?(1..100, fn _ ->
+             Process.sleep(5)
+             is_nil(:sys.get_state(pid).socket)
+           end)
+  end
+
+  defp invalid(c, d) do
+    {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, d))
+    WS.close(ws)
+  end
+
+  test "RESUME повторяет создание, изменение и удаление по порядку, без права на историю", c do
+    {ws, pid, d} = resumable(c)
+    invalid(c, d)
+    disconnect(ws, pid)
+
+    post = fn method, path, text ->
+      build_conn()
+      |> put_req_header("authorization", "Bot " <> c.token)
+      |> put_req_header("content-type", "application/json")
+      |> dispatch(
+        @endpoint,
+        method,
+        "/api/v10/channels/#{c.public}/messages" <> path,
+        Jason.encode!(%{content: text})
+      )
+    end
+
+    %{"id" => id} = json_response(post.(:post, "", "first"), 200)
+    assert post.(:patch, "/" <> id, "edit").status == 200
+    assert post.(:delete, "/" <> id, "").status == 204
+    assert post.(:get, "", "").status == 403
+    invalid(c, %{d | seq: 99})
+    invalid(c, %{d | token: "klb_" <> String.duplicate("x", 43)})
+    ws = frame(hello(c), 6, d)
+
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 3, "d" => %{"id" => ^id, "content" => "first"}}} =
+      WS.recv(ws)
+
+    {ws, %{"t" => "MESSAGE_UPDATE", "s" => 4, "d" => %{"id" => ^id, "content" => "edit"}}} =
+      WS.recv(ws)
+
+    {ws, %{"t" => "MESSAGE_DELETE", "s" => 5, "d" => %{"id" => ^id}}} = WS.recv(ws)
+    {ws, %{"t" => "RESUMED", "s" => 6}} = WS.recv(ws)
+    disconnect(ws, pid)
+    ws = frame(hello(c), 6, %{d | seq: 6})
+    {ws, %{"t" => "RESUMED", "s" => 7}} = WS.recv(ws)
+    say(c.conn, c.user, c.public, "after")
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 8, "d" => %{"content" => "after"}}} = WS.recv(ws)
+    WS.close(ws)
+  end
+
+  @tag env: [gateway: [max_buffer_events: 1]]
+  test "RESUME отказывает за пределом окна и не расширяет intents", c do
+    {ws, pid, d} = resumable(c, 513)
+    say(c.conn, c.user, c.public, "before")
+    {ws, %{"s" => 3}} = WS.recv(ws)
+    disconnect(ws, pid)
+    say(c.conn, c.user, c.public, "secret")
+    invalid(c, d)
+    ws = frame(hello(c), 6, Map.merge(d, %{seq: 3, intents: 33281}))
+    {ws, %{"s" => 4, "d" => %{"content" => ""}}} = WS.recv(ws)
+    {ws, %{"s" => 5, "t" => "RESUMED"}} = WS.recv(ws)
+    WS.close(ws)
+  end
+
+  @tag env: [gateway: [resume_window_ms: 50]]
+  test "после истечения окна RESUME сессия и её подписки удаляются", c do
+    {ws, pid, d} = resumable(c)
+    monitor = Process.monitor(pid)
+    WS.close(ws)
+    assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1000
+    invalid(c, d)
+  end
+
+  @tag env: [gateway: [max_buffer_bytes: 10]]
+  test "RESUME не выдаёт неполный повтор при превышении лимита байтов", c do
+    {ws, pid, d} = resumable(c)
+    say(c.conn, c.user, c.public, "large")
+    {ws, %{"s" => 3}} = WS.recv(ws)
+    disconnect(ws, pid)
+    invalid(c, d)
+  end
+
+  test "RESUME проверяет текущую видимость ветки и сообщения без GUILDS", c do
+    c = %{c | request: %{c.request | use_role: true}}
+    {ws, pid, d} = resumable(c, 33280)
+    disconnect(ws, pid)
+
+    {:ok, %{thread: t}} =
+      call(
+        c.conn,
+        "kitsulan.thread.v1.ThreadService",
+        "CreateThread",
+        %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: c.public, name: "topic"},
+        token: c.owner
+      )
+
+    say(c.conn, c.user, t.thread_id, "private after change")
+    assert :sys.get_state(pid).seq == 4
+    assert {:ok, [%{role_id: role}]} = Bots.guild(c.owner_id, :list, c.request)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.guild.v1.GuildService",
+               "SetPermissionOverwrite",
+               %Kitsulan.Guild.V1.SetPermissionOverwriteRequest{
+                 guild_id: c.guild_id,
+                 channel_id: c.public,
+                 overwrite: %Kitsulan.Guild.V1.PermissionOverwrite{
+                   target: :OVERWRITE_TARGET_ROLE,
+                   target_id: role,
+                   deny: Kitsulan.Guilds.Permissions.mask([:view_channel])
+                 }
+               },
+               token: c.owner
+             )
+
+    invalid(c, d)
+  end
+
+  test "RESUME повторяет событие создания публичной ветки перед сообщением", c do
+    c = %{c | request: %{c.request | use_role: true}}
+    {ws, pid, d} = resumable(c)
+    disconnect(ws, pid)
+
+    {:ok, %{thread: t}} =
+      call(
+        c.conn,
+        "kitsulan.thread.v1.ThreadService",
+        "CreateThread",
+        %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: c.public, name: "topic"},
+        token: c.owner
+      )
+
+    id = to_string(t.thread_id)
+    say(c.conn, c.user, t.thread_id, "reply")
+    ws = frame(hello(c), 6, d)
+    {ws, %{"t" => "THREAD_CREATE", "s" => 3, "d" => %{"id" => ^id}}} = WS.recv(ws)
+    parent = to_string(c.public)
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 4, "d" => %{"channel_id" => ^parent}}} = WS.recv(ws)
+
+    {ws,
+     %{"t" => "MESSAGE_CREATE", "s" => 5, "d" => %{"channel_id" => ^id, "content" => "reply"}}} =
+      WS.recv(ws)
+
+    {ws, %{"t" => "RESUMED", "s" => 6}} = WS.recv(ws)
+    WS.close(ws)
+  end
+
+  test "идентификация и пульс, неверный RESUME, отключение по отзыву токена", c do
     {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.user, intents: 0}))
     {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, %{}))
     WS.close(ws)
@@ -183,7 +346,7 @@ defmodule KitsulanWeb.BotGatewayTest do
     {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.token, intents: 33281}))
   end
 
-  test "5.2.6: после разрыва нет повтора событий, проверяются актуальные права", c do
+  test "5.2.6: после отзыва прав во время разрыва повтор недоступен", c do
     allow(c)
     ws = frame(hello(c), 2, %{token: c.token, intents: 33281})
     {ws, %{"t" => "READY", "d" => %{"session_id" => sid}}} = WS.recv(ws)
@@ -309,6 +472,21 @@ defmodule KitsulanWeb.BotGatewayTest do
   end
 
   if System.get_env("KL_BOT_SDK_DIR") do
+    defp reconnect(app, attempts \\ 500)
+    defp reconnect(_, 0), do: :timeout
+
+    defp reconnect(app, attempts) do
+      Process.sleep(20)
+
+      with [pid] <- :pg.get_members(Kitsulan.BotEvents, {:app, app}),
+           %{socket: socket, seq: seq} when is_pid(socket) and seq >= 3 <- :sys.get_state(pid) do
+        send(socket, {:dispatch, pid, [{:text, Jason.encode!(%{op: 7, d: nil})}]})
+        :ok
+      else
+        _ -> reconnect(app, attempts - 1)
+      end
+    end
+
     for sdk <- ["discord.js", "discord.py"] do
       @tag timeout: 35_000
       test "SDK #{sdk}", c do
@@ -326,6 +504,8 @@ defmodule KitsulanWeb.BotGatewayTest do
           to_string(c.public)
         ]
 
+        trigger = Task.async(fn -> reconnect(c.request.application_id) end)
+
         {output, status} =
           System.cmd(binary, args,
             env: [{"NODE_PATH", Path.join(root, "node_modules")}, {"KL_TEST_BOT_TOKEN", c.token}],
@@ -333,7 +513,9 @@ defmodule KitsulanWeb.BotGatewayTest do
           )
 
         assert status == 0, String.replace(output, c.token, "[token]")
-        assert output =~ "OK"
+        assert Task.await(trigger) == :ok
+        assert output =~ "LIVE"
+        assert output =~ "RESUMED"
       end
     end
   end

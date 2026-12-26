@@ -21,9 +21,12 @@ client.once(Events.ClientReady, async () => {
 });
 client.on(Events.MessageCreate, async message => {
   if (message.channelId === channel && message.content === 'js-live' && message.author.id === client.user.id) {
-    clearTimeout(timeout);
-    console.log('OK');
-    await client.destroy();
+    console.log('LIVE');
   }
+});
+client.once(Events.ShardResume, async () => {
+  clearTimeout(timeout);
+  console.log('RESUMED');
+  await client.destroy();
 });
 client.login(process.env.KL_TEST_BOT_TOKEN).catch(fail);
