@@ -22,6 +22,7 @@ services:
       media-filter:
         condition: service_started
     environment:
+      KITSULAN_MEDIA_FILTER: ${KITSULAN_MEDIA_FILTER:-normal}
       KITSULAN_MEDIA_SOCKET: /run/media/check.sock
     volumes:
       - media-socket:/run/media:ro

@@ -334,6 +334,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :visiting, 39, type: :bool
   field :message_history_cutoff_ms, 40, type: :int64, json_name: "messageHistoryCutoffMs"
   field :media_filter_required, 41, type: :bool, json_name: "mediaFilterRequired"
+  field :media_filter_mode, 42, type: :string, json_name: "mediaFilterMode"
 end
 
 defmodule Kitsulan.Guild.V1.ForumEmoji do

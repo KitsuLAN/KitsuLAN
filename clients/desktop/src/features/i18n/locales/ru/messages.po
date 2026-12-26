@@ -41520,3 +41520,9 @@ msgstr "Не удалось проверить файл. Всё равно по�
 
 msgid "Potentially sensitive media. Show anyway"
 msgstr "Возможно, здесь чувствительный контент. Всё равно показать"
+
+msgid "This server has turned off automatic media checks. Manual labels and personal display settings still apply."
+msgstr "На этом сервере автоматическая проверка медиа отключена. Ручные отметки и личные настройки показа продолжают действовать."
+
+msgid "This server requires automatic checks for all members outside mature channels and communities."
+msgstr "На этом сервере проверка обязательна для всех участников, кроме каналов и сообществ 18+."

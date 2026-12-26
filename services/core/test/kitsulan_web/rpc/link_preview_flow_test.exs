@@ -463,6 +463,7 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     assert calls() == []
   end
 
+  @tag media_filter: :normal
   test "фоновое превью сохраняет предупреждение при недоступности фильтра", ctx do
     assert {:ok, _} =
              call(

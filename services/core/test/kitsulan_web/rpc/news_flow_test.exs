@@ -814,6 +814,7 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
     assert "nsfw" in keys and "content_warning" in keys
   end
 
+  @tag media_filter: :normal
   test "публикация из открытого источника проходит фильтр получателя", ctx do
     {:ok, _} = follow(ctx.conn, ctx)
 

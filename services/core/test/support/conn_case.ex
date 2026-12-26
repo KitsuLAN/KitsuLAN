@@ -32,6 +32,13 @@ defmodule KitsulanWeb.ConnCase do
   end
 
   setup tags do
+    if mode = tags[:media_filter] do
+      false = tags.async
+      previous = Application.fetch_env!(:kitsulan, :media_filter_mode)
+      Application.put_env(:kitsulan, :media_filter_mode, mode)
+      on_exit(fn -> Application.put_env(:kitsulan, :media_filter_mode, previous) end)
+    end
+
     Kitsulan.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end

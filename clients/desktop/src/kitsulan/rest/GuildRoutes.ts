@@ -205,6 +205,8 @@ function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel
  * (Р289). Баннер, заставку, свой адрес и битрейт голоса мост выставляет сам — их в наборе пропустить.
  */
 const DERIVED_FEATURES: ReadonlySet<string> = new Set([
+	GuildFeatures.MEDIA_FILTER_OFF,
+	GuildFeatures.MEDIA_FILTER_STRICT,
 	GuildFeatures.MEDIA_FILTER_REQUIRED,
 	GuildFeatures.VISITS_ENABLED,
 	GuildFeatures.BANNER,

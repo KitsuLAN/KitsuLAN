@@ -419,6 +419,54 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              Kitsulan.Gifs.search("compatible", "", "en")
   end
 
+  @tag media_filter: :off
+  test "выключенный фильтр сохраняет настройку сообщества и ручные отметки", ctx do
+    assert {:ok,
+            %{
+              guild: %{
+                media_filter_mode: "off",
+                media_filter_required: false,
+                explicit_content_filter: 2
+              }
+            }} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 2},
+               token: ctx.owner
+             )
+
+    hex = String.duplicate("c", 64)
+    {:ok, %{message: m}} = send_with(ctx.conn, ctx, [hex])
+    assert [%{media_check: "", sensitive: false}] = m.attachments
+    {:ok, %{message: manual}} = send_with(ctx.conn, ctx, [hex], "", sensitive: true)
+    assert [%{media_check: "", sensitive: true}] = manual.attachments
+  end
+
+  @tag media_filter: :strict
+  test "строгий режим требует проверки даже при выключенном фильтре сообщества", ctx do
+    assert {:ok,
+            %{
+              guild: %{
+                media_filter_mode: "strict",
+                media_filter_required: true,
+                explicit_content_filter: 0
+              }
+            }} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 0},
+               token: ctx.owner
+             )
+
+    {:ok, %{message: m}} = send_with(ctx.conn, ctx, [String.duplicate("c", 64)])
+    assert [%{media_check: "unverified", sensitive: true}] = m.attachments
+  end
+
+  @tag media_filter: :normal
   test "проверка медиа передаёт только файл и сохраняет предупреждение при отказе", ctx do
     socket = "/tmp/kl-test-#{System.unique_integer([:positive])}.sock"
     {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ifaddr: {:local, socket}])
@@ -1784,6 +1832,7 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              delete_attachment(conn, forwarded, 0, hex, ctx.owner)
   end
 
+  @tag media_filter: :normal
   test "пересылка и личная копия сохраняют предупреждение после выключения фильтра", ctx do
     assert {:ok, _} =
              call(
@@ -1823,6 +1872,7 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert [%{media_check: "unverified", sensitive: true}] = resent.attachments
   end
 
+  @tag media_filter: :normal
   test "новая пересылка и медиапост учитывают текущий фильтр назначения", ctx do
     hex = String.duplicate("c", 64)
     {:ok, %{message: original}} = send_with(ctx.conn, ctx, [hex])

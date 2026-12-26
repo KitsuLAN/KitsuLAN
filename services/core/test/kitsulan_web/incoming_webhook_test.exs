@@ -564,6 +564,7 @@ defmodule KitsulanWeb.IncomingWebhookTest do
     assert [_] = get_resp_header(limited, "retry-after")
   end
 
+  @tag media_filter: :normal
   test "фильтр без ролей проверяет файл вебхука и все изображения карточки", ctx do
     node_for_media()
     %{token: token} = create(ctx)

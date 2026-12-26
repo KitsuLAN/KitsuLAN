@@ -360,4 +360,16 @@ case System.get_env("KITSULAN_DISCOVERY_URL", "") do
     end
 end
 
-config :kitsulan, :media_socket, System.get_env("KITSULAN_MEDIA_SOCKET")
+# Explicit socket-only installations predate the host policy.
+media_socket = System.get_env("KITSULAN_MEDIA_SOCKET")
+default_mode = if media_socket in [nil, ""], do: "off", else: "normal"
+
+media_filter_mode =
+  case System.get_env("KITSULAN_MEDIA_FILTER", default_mode) do
+    "off" -> :off
+    "normal" -> :normal
+    "strict" -> :strict
+    _ -> raise "KITSULAN_MEDIA_FILTER — допустимы off, normal, strict"
+  end
+
+config :kitsulan, media_socket: media_socket, media_filter_mode: media_filter_mode

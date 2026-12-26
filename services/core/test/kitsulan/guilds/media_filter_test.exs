@@ -8,13 +8,23 @@ defmodule Kitsulan.Guilds.MediaFilterTest do
   test "публикация усиливает любой режим только вне контекста 18+" do
     for {value, mode} <- [{0, :disabled}, {1, :without_roles}, {2, :everyone}] do
       guild = %{@guild | explicit_content_filter: value}
-      assert MediaFilter.mode(guild, @channel, true) == :everyone
-      assert MediaFilter.mode(guild, @channel, false) == mode
+      assert MediaFilter.mode(guild, @channel, true, :normal) == :everyone
+      assert MediaFilter.mode(guild, @channel, false, :normal) == mode
 
       for published <- [true, false] do
-        assert MediaFilter.mode(guild, %{nsfw: true}, published) == :disabled
-        assert MediaFilter.mode(%{guild | nsfw: true}, @channel, published) == :disabled
+        assert MediaFilter.mode(guild, %{nsfw: true}, published, :normal) == :disabled
+        assert MediaFilter.mode(%{guild | nsfw: true}, @channel, published, :normal) == :disabled
       end
+    end
+  end
+
+  test "хостер может отключить фильтр каталога или потребовать проверку всех вне 18+" do
+    for listed <- [true, false], level <- 0..2 do
+      guild = %{@guild | explicit_content_filter: level}
+      assert MediaFilter.mode(guild, @channel, listed, :off) == :disabled
+      assert MediaFilter.mode(guild, @channel, listed, :strict) == :everyone
+      assert MediaFilter.mode(guild, %{nsfw: true}, listed, :strict) == :disabled
+      assert MediaFilter.mode(%{guild | nsfw: true}, @channel, listed, :strict) == :disabled
     end
   end
 

@@ -244,6 +244,8 @@ defmodule KitsulanWeb.Rpc.Proto do
   }
 
   def guild(guild) do
+    mode = Kitsulan.Guilds.MediaFilter.host_mode()
+
     %Kitsulan.Guild.V1.Guild{
       guild_id: guild.id,
       name: guild.name,
@@ -252,7 +254,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       owner_id: guild.owner_id,
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
-      media_filter_required: guild.media_filter_required,
+      media_filter_mode: Atom.to_string(mode),
+      media_filter_required: mode == :strict or (mode == :normal and guild.media_filter_required),
       message_history_cutoff_ms: guild.message_history_cutoff_ms,
       visits_enabled: guild.visits_enabled,
       invites_paused: guild.invites_paused,

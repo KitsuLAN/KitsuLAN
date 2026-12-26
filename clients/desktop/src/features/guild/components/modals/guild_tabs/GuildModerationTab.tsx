@@ -196,6 +196,8 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 	const currentUser = Users.currentUser;
 	const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {guildId});
 	const isGuildOwner = guild?.ownerId === currentUser?.id;
+	const filterOff = guild?.features.has(GuildFeatures.MEDIA_FILTER_OFF) ?? false;
+	const filterStrict = guild?.features.has(GuildFeatures.MEDIA_FILTER_STRICT) ?? false;
 	const filterRequired = guild?.features.has(GuildFeatures.MEDIA_FILTER_REQUIRED) ?? false;
 	const isDiscoverable = guild?.features.has(GuildFeatures.DISCOVERABLE) ?? false;
 	const remoteValues: FormInputs = {
@@ -225,7 +227,9 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 				const trimmed = data.content_warning_text.trim();
 				updateData.content_warning_text = trimmed.length > 0 ? trimmed : null;
 			}
-			if (!guild.features.has(GuildFeatures.MEDIA_FILTER_REQUIRED) && dirtyFields.explicit_content_filter) updateData.explicit_content_filter = data.explicit_content_filter;
+			if (!filterOff && !filterRequired && dirtyFields.explicit_content_filter) {
+				updateData.explicit_content_filter = data.explicit_content_filter;
+			}
 			if (data.member_dms_disabled !== guild.features.has(GuildFeatures.MEMBER_DMS_DISABLED)) {
 				const features = new Set(guild.features);
 				if (data.member_dms_disabled) {
@@ -244,7 +248,7 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 			commitRemoteValues(data);
 			ToastCommands.createToast({type: 'success', children: <Trans>Community updated</Trans>});
 		},
-		[guild, form, isGuildOwner, commitRemoteValues],
+		[guild, form, isGuildOwner, commitRemoteValues, filterOff, filterRequired],
 	);
 	const {handleSubmit: handleSave} = useFormSubmit({
 		form,
@@ -381,63 +385,75 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 							<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--2">
 								<Trans>Content filtering</Trans>
 							</h3>
-							<p
-								className={styles.sectionDescription}
-								data-flx="guild.guild-tabs.guild-moderation-tab.section-description"
-							>
-								<Trans>
-									Automatically check images and videos for explicit content in channels not marked for mature content.
-								</Trans>
-							</p>
-							<p className={styles.sectionDescription}>
-								<Trans>Flagged media and files that cannot be checked are hidden behind a warning.</Trans>
-							</p>
-							{filterRequired && (
-								<p
-									className={styles.sectionDescription}
-									style={{fontStyle: 'italic'}}
-									data-flx="guild.guild-tabs.guild-moderation-tab.section-description--2"
-								>
-									<Trans>
-										Communities listed in Explore must check images and videos from all members. You can't change this
-										setting while your community is listed in Explore.
-									</Trans>
+							{filterOff ? (
+								<p className={styles.sectionDescription}>
+									<Trans>This server has turned off automatic media checks. Manual labels and personal display settings still apply.</Trans>
 								</p>
-							)}
-							<Controller
-								name="explicit_content_filter"
-								control={form.control}
-								render={({field}) => (
-									<RadioGroup
-										value={filterRequired ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
-										onChange={field.onChange}
-										disabled={!canManageGuild || filterRequired}
-										options={[
-											{
-												value: GuildExplicitContentFilterTypes.DISABLED,
-												name: i18n._(EXPLICIT_CONTENT_FILTER_OFF_NAME_DESCRIPTOR),
-												desc: i18n._(EXPLICIT_CONTENT_FILTER_OFF_DESCRIPTION_DESCRIPTOR),
-											},
-											{
-												value: GuildExplicitContentFilterTypes.MEMBERS_WITHOUT_ROLES,
-												name: colorizeLabel(
-													i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_NAME_DESCRIPTOR),
-													'#f59e0b',
-												),
-												desc: i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_DESCRIPTION_DESCRIPTOR),
-											},
-											{
-												value: GuildExplicitContentFilterTypes.ALL_MEMBERS,
-												name: colorizeLabel(i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_NAME_DESCRIPTOR), '#ef4444'),
-												desc: i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_DESCRIPTION_DESCRIPTOR),
-											},
-										]}
-										aria-label={i18n._(EXPLICIT_CONTENT_FILTER_ARIA_DESCRIPTOR)}
-										data-flx="guild.guild-tabs.guild-moderation-tab.radio-group.change--2"
+							) : (
+								<>
+									<p
+										className={styles.sectionDescription}
+										data-flx="guild.guild-tabs.guild-moderation-tab.section-description"
+									>
+										<Trans>
+											Automatically check images and videos for explicit content in channels not marked for mature content.
+										</Trans>
+									</p>
+									<p className={styles.sectionDescription}>
+										<Trans>Flagged media and files that cannot be checked are hidden behind a warning.</Trans>
+									</p>
+									{filterStrict ? (
+										<p className={styles.sectionDescription}>
+											<Trans>This server requires automatic checks for all members outside mature channels and communities.</Trans>
+										</p>
+									) : filterRequired && (
+										<p
+											className={styles.sectionDescription}
+											style={{fontStyle: 'italic'}}
+											data-flx="guild.guild-tabs.guild-moderation-tab.section-description--2"
+										>
+											<Trans>
+												Communities listed in Explore must check images and videos from all members. You can't change this
+												setting while your community is listed in Explore.
+											</Trans>
+										</p>
+									)}
+									<Controller
+										name="explicit_content_filter"
+										control={form.control}
+										render={({field}) => (
+											<RadioGroup
+												value={filterRequired ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
+												onChange={field.onChange}
+												disabled={!canManageGuild || filterRequired}
+												options={[
+													{
+														value: GuildExplicitContentFilterTypes.DISABLED,
+														name: i18n._(EXPLICIT_CONTENT_FILTER_OFF_NAME_DESCRIPTOR),
+														desc: i18n._(EXPLICIT_CONTENT_FILTER_OFF_DESCRIPTION_DESCRIPTOR),
+													},
+													{
+														value: GuildExplicitContentFilterTypes.MEMBERS_WITHOUT_ROLES,
+														name: colorizeLabel(
+															i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_NAME_DESCRIPTOR),
+															'#f59e0b',
+														),
+														desc: i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_DESCRIPTION_DESCRIPTOR),
+													},
+													{
+														value: GuildExplicitContentFilterTypes.ALL_MEMBERS,
+														name: colorizeLabel(i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_NAME_DESCRIPTOR), '#ef4444'),
+														desc: i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_DESCRIPTION_DESCRIPTOR),
+													},
+												]}
+												aria-label={i18n._(EXPLICIT_CONTENT_FILTER_ARIA_DESCRIPTOR)}
+												data-flx="guild.guild-tabs.guild-moderation-tab.radio-group.change--2"
+											/>
+										)}
+										data-flx="guild.guild-tabs.guild-moderation-tab.controller--2"
 									/>
-								)}
-								data-flx="guild.guild-tabs.guild-moderation-tab.controller--2"
-							/>
+								</>
+							)}
 						</div>
 					)}
 					<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--3">

@@ -10,11 +10,16 @@ defmodule Kitsulan.Guilds.MediaFilter do
   @type mode :: :disabled | :without_roles | :everyone
   @type outcome :: :clear | :sensitive | :unverified
 
-  @spec mode(map(), map(), boolean()) :: mode()
-  def mode(guild, channel, published?) do
+  @type host_mode :: :off | :normal | :strict
+  @spec host_mode() :: host_mode()
+  def host_mode, do: Application.get_env(:kitsulan, :media_filter_mode, :off)
+
+  @spec mode(map(), map(), boolean(), host_mode()) :: mode()
+  def mode(guild, channel, published?, host) do
     cond do
+      host == :off -> :disabled
       Mature.adult?(guild, channel) -> :disabled
-      published? -> :everyone
+      host == :strict or published? -> :everyone
       guild.explicit_content_filter == 0 -> :disabled
       guild.explicit_content_filter == 1 -> :without_roles
       true -> :everyone
@@ -45,6 +50,14 @@ defmodule Kitsulan.Guilds.MediaFilter do
   def prepare(_, _, _, [], []), do: %{}
 
   def prepare(guild, channel, actor, files, embeds) do
+    if host_mode() == :off do
+      %{}
+    else
+      scan(guild, channel, actor, files, embeds)
+    end
+  end
+
+  defp scan(guild, channel, actor, files, embeds) do
     media = Enum.filter(files ++ Embeds.files(embeds), &media?/1)
 
     if media != [] and Server.run(guild, {__MODULE__, :policy, [channel, actor]}) == {:ok, true} do
@@ -76,9 +89,13 @@ defmodule Kitsulan.Guilds.MediaFilter do
 
     if channel do
       guild = state.guild
-      required?(mode(guild, channel, guild.media_filter_required), state.members[actor])
+
+      required?(
+        mode(guild, channel, guild.media_filter_required, host_mode()),
+        state.members[actor]
+      )
     else
-      true
+      host_mode() != :off
     end
   end
 
