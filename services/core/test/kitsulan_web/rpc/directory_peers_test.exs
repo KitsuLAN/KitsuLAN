@@ -149,6 +149,43 @@ defmodule KitsulanWeb.Rpc.DirectoryPeersTest do
     assert {:error, "permission_denied", _, _} = export(c, challenge(c))
   end
 
+  test "предпросмотр виден локально, в подписанной карточке партнёра его нет", c do
+    enable(c)
+
+    assert {:ok, %{channels: channels}} =
+             rpc(c, "ListDirectoryChannels", %H.ListDirectoryChannelsRequest{guild_id: c.guild_id})
+
+    assert ch = Enum.find(channels, &(&1.channel_id == c.public))
+    refute Enum.any?(channels, &(&1.channel_id == c.secret))
+
+    assert {:ok, _} =
+             rpc(c, "SubmitDirectory", %H.SubmitDirectoryRequest{
+               guild_id: c.guild_id,
+               details: listing().details,
+               preview: ch
+             })
+
+    assert {:ok, %{cards: [card]}} =
+             rpc(c, "ListDirectory", %H.ListDirectoryRequest{view: :DIRECTORY_VIEW_PENDING})
+
+    assert {:ok, _} =
+             rpc(c, "ReviewDirectory", %H.ReviewDirectoryRequest{
+               guild_id: c.guild_id,
+               version: card.version,
+               approve_sharing: true,
+               approve_preview: true,
+               decision: :DIRECTORY_STATUS_APPROVED
+             })
+
+    assert {:ok, %{cards: [%{preview: %{name: name, channel_id: 0}}]}} =
+             rpc(c, "ListDirectory", %H.ListDirectoryRequest{view: :DIRECTORY_VIEW_PUBLIC})
+
+    assert name == ch.name
+    assert {:ok, %{payload: bytes}} = export(c, challenge(c))
+    expected = %H.DirectoryListing{guild_id: c.guild_id, name: card.name, details: card.details}
+    assert bytes == H.DirectoryExport.encode(%H.DirectoryExport{listings: [expected]})
+  end
+
   test "согласие владельца, модерация, подпись, защита от повтора и отзыв", c do
     enable(c)
     assert {:error, "permission_denied", _, _} = export(c, challenge(c, -70_000))

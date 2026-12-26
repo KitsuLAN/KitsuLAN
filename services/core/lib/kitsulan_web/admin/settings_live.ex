@@ -17,7 +17,7 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   alias Kitsulan.{Admin, Error, Instance}
   alias Kitsulan.Instance.Settings
 
-  @admin_settings ~w(device_ttl_days audit_log_days admin_recovery admin_totp_required)
+  @admin_settings ~w(device_ttl_days audit_log_days admin_recovery admin_totp_required directory_applications_paused)
   # Жалобы (Р365): срок решённых и адрес правил для форм.
   @report_settings ~w(report_retention_days rules_url)
   # Голос и видео (Р323): в форме битрейты — кбит/с и Мбит/с, в настройках — бит/с.
@@ -272,6 +272,13 @@ defmodule KitsulanWeb.Admin.SettingsLive do
               hint={t(:audit_log_days_hint)}
               min="1"
               max="3650"
+            />
+            <.form_field
+              name="directory_applications_paused"
+              type="checkbox"
+              label={t(:directory_applications_paused)}
+              value={@admin_settings["directory_applications_paused"]}
+              hint={t(:directory_applications_paused_hint)}
             />
             <.form_field
               name="admin_recovery"

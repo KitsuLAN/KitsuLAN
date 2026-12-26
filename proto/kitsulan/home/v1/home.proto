@@ -18,6 +18,7 @@ service HomeService {
   rpc ExchangeDirectory(ExchangeDirectoryRequest) returns (ExchangeDirectoryResponse);
 
   rpc ListDirectory(ListDirectoryRequest) returns (ListDirectoryResponse);
+  rpc ListDirectoryChannels(ListDirectoryChannelsRequest) returns (ListDirectoryChannelsResponse);
   rpc SubmitDirectory(SubmitDirectoryRequest) returns (SubmitDirectoryResponse);
   rpc WithdrawDirectory(WithdrawDirectoryRequest) returns (WithdrawDirectoryResponse);
   rpc ReviewDirectory(ReviewDirectoryRequest) returns (ReviewDirectoryResponse);
@@ -121,6 +122,18 @@ message DirectoryDetails {
   repeated string tags = 4;
   bool share_with_partners = 5;
 }
+// Только локальный каталог. ID виден владельцу при выборе канала.
+message DirectoryChannel {
+  uint64 channel_id = 1;
+  string name = 2;
+  kitsulan.guild.v1.ChannelKind kind = 3;
+}
+message ListDirectoryChannelsRequest {
+  uint64 guild_id = 1;
+}
+message ListDirectoryChannelsResponse {
+  repeated DirectoryChannel channels = 1;
+}
 message DirectoryCard {
   uint64 guild_id = 1;
   string name = 2;
@@ -133,6 +146,8 @@ message DirectoryCard {
   bool content_warning = 9;
   string warning_text = 10;
   string partner_origin = 11;
+  DirectoryChannel preview = 12;
+  bool preview_unavailable = 13; // Только владельцу и проверяющему.
 }
 message ListDirectoryRequest {
   DirectoryView view = 1;
@@ -145,11 +160,13 @@ message ListDirectoryRequest {
 message ListDirectoryResponse {
   repeated DirectoryCard cards = 1;
   uint64 next_before_id = 2;
+  bool applications_paused = 3;
 }
 message SubmitDirectoryRequest {
   uint64 guild_id = 1;
   DirectoryDetails details = 2;
   uint64 version = 3;
+  DirectoryChannel preview = 4;
 }
 message SubmitDirectoryResponse {}
 message WithdrawDirectoryRequest {
@@ -162,6 +179,7 @@ message ReviewDirectoryRequest {
   uint64 version = 2;
   DirectoryStatus decision = 3;
   bool approve_sharing = 4;
+  bool approve_preview = 5;
 }
 message ReviewDirectoryResponse {}
 message JoinDirectoryRequest {

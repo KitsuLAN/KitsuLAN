@@ -1,6 +1,7 @@
 defmodule KitsulanWeb.Rpc.DirectoryTest do
   use KitsulanWeb.ConnCase, async: false
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
+  alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Home.V1, as: H
   alias Kitsulan.{Guilds, Repo}
   alias Kitsulan.Guilds.Member
@@ -34,10 +35,11 @@ defmodule KitsulanWeb.Rpc.DirectoryTest do
         struct!(H.ListDirectoryRequest, Map.put_new(opts, :view, :DIRECTORY_VIEW_PUBLIC))
       )
 
-  defp submit(c, v \\ 0) do
+  defp submit(c, v \\ 0, preview \\ nil) do
     rpc(c, c.user, "SubmitDirectory", %H.SubmitDirectoryRequest{
       guild_id: c.id,
       version: v,
+      preview: preview,
       details: %H.DirectoryDetails{
         category: "gaming",
         language: "ru",
@@ -173,6 +175,163 @@ defmodule KitsulanWeb.Rpc.DirectoryTest do
     end
 
     assert {:ok, %{cards: []}} = list(c, %{view: :DIRECTORY_VIEW_PENDING})
+  end
+
+  defp channel(c) do
+    {:ok, %{channel: ch}} =
+      call(
+        c.conn,
+        "kitsulan.guild.v1.GuildService",
+        "CreateChannel",
+        %G.CreateChannelRequest{guild_id: c.id, kind: :CHANNEL_KIND_TEXT, name: "public"},
+        token: c.user
+      )
+
+    request = %H.ListDirectoryChannelsRequest{guild_id: c.id}
+    assert {:error, "permission_denied", _, _} = rpc(c, c.owner, "ListDirectoryChannels", request)
+    assert {:ok, %{channels: channels}} = rpc(c, c.user, "ListDirectoryChannels", request)
+    assert choice = Enum.find(channels, &(&1.channel_id == ch.channel_id))
+    choice
+  end
+
+  defp approve_preview(c, v) do
+    rpc(c, c.owner, "ReviewDirectory", %H.ReviewDirectoryRequest{
+      guild_id: c.id,
+      version: v,
+      decision: :DIRECTORY_STATUS_APPROVED,
+      approve_preview: true
+    })
+  end
+
+  test "только выбранный канал после явной проверки, без ID, с актуальными правами", c do
+    ch = channel(c)
+    assert {:error, "invalid_argument", _, _} = submit(c, 0, %{ch | name: "other"})
+    assert {:ok, _} = submit(c, 0, ch)
+    assert {:ok, %{cards: []}} = list(c)
+    v = pending(c)
+    assert {:error, "invalid_argument", _, _} = review(c, v)
+    assert {:ok, _} = approve_preview(c, v)
+
+    assert {:ok,
+            %{cards: [%{preview: %{name: "public", kind: :CHANNEL_KIND_TEXT, channel_id: 0}}]}} =
+             list(c)
+
+    assert {:ok, _} = Guilds.update_guild(c.id, c.user_id, %{invites_paused: true})
+    assert {:ok, %{cards: [%{preview: nil}]}} = list(c)
+    assert {:ok, _} = Guilds.update_guild(c.id, c.user_id, %{invites_paused: false})
+    assert {:ok, %{cards: [%{preview: %{name: "public"}}]}} = list(c)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: c.id,
+      channel_id: ch.channel_id,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: c.id,
+        deny: Kitsulan.Guilds.Permissions.mask([:read_history])
+      }
+    }
+
+    assert {:ok, _} =
+             call(c.conn, "kitsulan.guild.v1.GuildService", "SetPermissionOverwrite", deny,
+               token: c.user
+             )
+
+    assert {:ok, %{cards: [%{preview: nil, preview_unavailable: false}]}} = list(c)
+
+    assert {:ok, %{cards: [%{preview_unavailable: true}]}} =
+             rpc(c, c.user, "ListDirectory", %H.ListDirectoryRequest{view: :DIRECTORY_VIEW_OWNED})
+  end
+
+  test "предпросмотр учитывает отметку 18+ канала и права родительской категории", c do
+    ch = channel(c)
+    assert {:ok, _} = submit(c, 0, ch)
+    assert {:ok, _} = approve_preview(c, pending(c))
+    service = "kitsulan.guild.v1.GuildService"
+
+    assert {:ok, %{channel: parent}} =
+             call(
+               c.conn,
+               service,
+               "CreateChannel",
+               %G.CreateChannelRequest{
+                 guild_id: c.id,
+                 kind: :CHANNEL_KIND_CATEGORY,
+                 name: "Category"
+               },
+               token: c.user
+             )
+
+    id = parent.channel_id
+    assert {:ok, _} = Guilds.update_channel(c.id, c.user_id, ch.channel_id, %{parent_id: id})
+    assert {:ok, %{cards: [%{preview: %{name: "public"}}]}} = list(c)
+    assert {:ok, _} = Guilds.update_channel(c.id, c.user_id, ch.channel_id, %{nsfw: true})
+    assert {:ok, %{cards: [%{preview: nil}]}} = list(c)
+    assert {:ok, _} = Guilds.update_channel(c.id, c.user_id, ch.channel_id, %{nsfw: false})
+    assert {:ok, %{cards: [%{preview: %{name: "public"}}]}} = list(c)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: c.id,
+      channel_id: id,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: c.id,
+        deny: Kitsulan.Guilds.Permissions.mask([:view_channel])
+      }
+    }
+
+    assert {:ok, _} = call(c.conn, service, "SetPermissionOverwrite", deny, token: c.user)
+    assert {:ok, %{cards: [%{preview: nil}]}} = list(c)
+
+    assert {:ok, %{channels: choices}} =
+             rpc(c, c.user, "ListDirectoryChannels", %H.ListDirectoryChannelsRequest{
+               guild_id: c.id
+             })
+
+    refute Enum.any?(choices, &(&1.channel_id == ch.channel_id))
+  end
+
+  test "переименование до проверки не даёт опубликовать новый канал без согласия", c do
+    ch = channel(c)
+    assert {:ok, _} = submit(c, 0, ch)
+    v = pending(c)
+    assert {:ok, _} = Guilds.update_channel(c.id, c.user_id, ch.channel_id, %{name: "hidden"})
+    assert {:error, "invalid_argument", _, _} = approve_preview(c, v)
+
+    assert {:ok, %{cards: [%{preview: nil, preview_unavailable: true}]}} =
+             list(c, %{view: :DIRECTORY_VIEW_PENDING})
+
+    assert {:ok, _} = submit(c, v)
+    assert {:ok, _} = review(c, pending(c))
+    assert {:ok, %{cards: [%{preview: nil}]}} = list(c)
+  end
+
+  test "пауза запрещает подачу и изменение, сохраняя очередь, вступление и отзыв", c do
+    pause = fn value ->
+      assert {:ok, ^value} =
+               Kitsulan.Admin.set_setting(:cli, "directory_applications_paused", to_string(value))
+
+      assert {:ok, %{applications_paused: ^value}} = list(c)
+    end
+
+    pause.(true)
+    assert {:error, "failed_precondition", _, _} = submit(c)
+    pause.(false)
+    assert {:ok, _} = submit(c)
+    v = pending(c)
+    pause.(true)
+    assert {:error, "failed_precondition", _, _} = submit(c, v)
+    assert {:ok, _} = review(c, v)
+    assert {:ok, %{cards: [card]}} = list(c)
+    assert {:error, "failed_precondition", _, _} = submit(c, card.version)
+    assert {:ok, _} = join_card(c, card.version)
+
+    assert {:ok, _} =
+             rpc(c, c.user, "WithdrawDirectory", %H.WithdrawDirectoryRequest{
+               guild_id: c.id,
+               version: card.version
+             })
+
+    assert {:ok, %{cards: []}} = list(c)
   end
 
   test "поиск, фильтрация, пауза, источник и отзыв", c do

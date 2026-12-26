@@ -473,6 +473,7 @@ defmodule Kitsulan.Admin do
     "device_ttl_days" => {:device_ttl_days, :days_or_zero},
     "audit_log_days" => {:audit_log_days, :days},
     "admin_recovery" => {:admin_recovery, :boolean},
+    "directory_applications_paused" => {:directory_applications_paused, :boolean},
     "admin_totp_required" => {:admin_totp_required, :boolean},
     "max_attachment_bytes" => {:max_attachment_bytes, {:bytes, @mib, @tib}},
     "large_attachment_bytes" => {:large_attachment_bytes, {:bytes, @mib, @tib}},

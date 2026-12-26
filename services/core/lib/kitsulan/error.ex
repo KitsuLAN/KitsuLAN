@@ -141,6 +141,7 @@ defmodule Kitsulan.Error do
     # Частота
     :too_frequent,
     :too_many_attempts,
+    :directory_applications_paused,
     :login_paused,
     :slowmode,
     :publish_rate,

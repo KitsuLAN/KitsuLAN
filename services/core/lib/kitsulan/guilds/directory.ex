@@ -5,6 +5,8 @@ defmodule Kitsulan.Guilds.Directory do
   alias Kitsulan.{Audit, Error, Identity, Repo, Snowflake}
   alias Kitsulan.Guilds.{Ban, Commands, Guild, Member, Server}
 
+  alias Kitsulan.Guilds.{Channel, Overwrite, Role, State, Visit}
+
   @primary_key {:guild_id, :id, autogenerate: false}
   schema "guild_directory" do
     field :version, :integer
@@ -13,6 +15,9 @@ defmodule Kitsulan.Guilds.Directory do
     field :category, :string
     field :language, :string
     field :tags, {:array, :string}
+    field :preview_channel_id, :integer
+    field :preview_name, :string
+    field :preview_kind, Ecto.Enum, values: [:text, :voice, :news]
     field :search_text, :string
     field :share_with_partners, :boolean, default: false
   end
@@ -30,6 +35,8 @@ defmodule Kitsulan.Guilds.Directory do
       byte_size(s) <= max * 8 and String.length(s) in min..max and
         not Regex.match?(~r/[\p{Cc}\x{202a}-\x{202e}\x{2066}-\x{2069}]/u, s)
 
+  def applications_paused?, do: Kitsulan.Instance.settings().directory_applications_paused
+
   def clear(id), do: Repo.delete_all(from d in __MODULE__, where: d.guild_id == ^id)
 
   def published?(id, version) when version in 1..@max_id,
@@ -40,6 +47,93 @@ defmodule Kitsulan.Guilds.Directory do
       )
 
   def published?(_, _), do: false
+
+  def choices(uid, id) when id in 1..@max_id do
+    if Repo.exists?(
+         from g in Guild, where: g.id == ^id and g.owner_id == ^uid and is_nil(g.deleted_at)
+       ),
+       do: Server.run(id, {__MODULE__, :choices_command, [uid]}),
+       else: denied()
+  end
+
+  def choices(_, _), do: denied()
+
+  def choices_command(%{guild: %{owner_id: uid} = guild} = state, uid) do
+    channels =
+      for {_, c} <- state.channels,
+          allowed?(guild),
+          Visit.previewable?(state, c),
+          do: Map.take(c, [:id, :name, :kind])
+
+    {:ok, Enum.sort_by(channels, &{&1.name, &1.id}), state, []}
+  end
+
+  def choices_command(_, _), do: denied()
+
+  defp allowed?(g), do: not (g.nsfw or g.content_warning or g.invites_paused)
+
+  defp preview(state, id, name, kind) do
+    with true <- allowed?(state.guild),
+         %{name: ^name, kind: ^kind} = c <- state.channels[id],
+         true <- is_nil(c.parent_id) or Map.has_key?(state.channels, c.parent_id),
+         true <- Visit.previewable?(state, c) do
+      c
+    else
+      _ -> nil
+    end
+  end
+
+  # Один снимок прав на страницу без запуска процессов всех сообществ каталога.
+  defp previews(rows) do
+    {ids, versions} =
+      Enum.unzip(
+        for {_, %{guild_id: gid, preview_channel_id: id, version: v}} <- rows,
+            not is_nil(id),
+            do: {gid, v}
+      )
+
+    if versions == [] do
+      %{}
+    else
+      Repo.all(
+        from d in __MODULE__,
+          join: g in Guild,
+          on: g.id == d.guild_id,
+          join: r in Role,
+          on: r.id == g.id,
+          join: c in Channel,
+          on: c.guild_id == g.id and c.id == d.preview_channel_id,
+          left_join: p in Channel,
+          on: p.guild_id == g.id and p.id == c.parent_id and is_nil(p.deleted_at),
+          left_join: o in Overwrite,
+          on: o.channel_id == c.id or o.channel_id == p.id,
+          where:
+            d.guild_id in ^ids and d.version in ^versions and is_nil(g.deleted_at) and
+              is_nil(c.deleted_at),
+          select:
+            {struct(d, [:guild_id, :preview_name, :preview_kind]),
+             struct(g, [:id, :nsfw, :content_warning, :invites_paused]),
+             struct(r, [:id, :permissions]),
+             struct(c, [:id, :parent_id, :name, :kind, :nsfw, :content_warning]),
+             struct(p, [:id, :parent_id, :nsfw, :content_warning]), o}
+      )
+      |> Enum.group_by(fn {d, _, _, _, _, _} -> d.guild_id end)
+      |> Map.new(fn {id, [{d, g, r, c, p, _} | _] = parts} ->
+        overrides = for {_, _, _, _, _, o} <- parts, o, do: o
+
+        channels =
+          for item <- [c, p],
+              item,
+              into: %{},
+              do:
+                {item.id,
+                 %{item | overwrites: Enum.filter(overrides, &(&1.channel_id == item.id))}}
+
+        state = %State{guild: g, roles: %{id => r}, channels: channels}
+        {id, preview(state, c.id, d.preview_name, d.preview_kind)}
+      end)
+    end
+  end
 
   def list(user, r) do
     q = normalize(r.query)
@@ -113,6 +207,16 @@ defmodule Kitsulan.Guilds.Directory do
         base = if r.category != "", do: where(base, [_, d], d.category == ^r.category), else: base
         {rows, extra} = Enum.split(Repo.all(base), @page)
         cursor = if extra == [], do: 0, else: elem(List.last(rows), 0).guild_id
+        previews = previews(rows)
+
+        rows =
+          for {data, row} <- rows do
+            selected =
+              if data.joinable or r.view != :DIRECTORY_VIEW_PUBLIC, do: previews[data.guild_id]
+
+            {Map.put(data, :preview, selected), row}
+          end
+
         {:ok, rows, cursor}
     end
   end
@@ -154,24 +258,8 @@ defmodule Kitsulan.Guilds.Directory do
         if r.version != row.version do
           {:error, Error.new(:conflict, "Карточка изменилась", reason: :version_changed)}
         else
-          with {:ok, attrs} <- transition(op, row, r, g) do
-            Repo.transaction(fn ->
-              if attrs do
-                row
-                |> Ecto.Changeset.change(Map.put(attrs, :version, Snowflake.next_id()))
-                |> Repo.insert_or_update!()
-              else
-                clear(g.id)
-              end
-
-              Audit.instance!({:rpc, uid}, %{
-                kind: "directory.#{op}",
-                target_kind: "guild",
-                target_id: g.id,
-                changes: %{"status" => [row.status, attrs && attrs.status]}
-              })
-            end)
-
+          with {:ok, attrs} <- transition(op, row, r, state),
+               {:ok, _} <- persist(uid, op, row, attrs) do
             listed = match?(%{status: :approved}, attrs)
 
             if g.media_filter_required == listed do
@@ -185,12 +273,61 @@ defmodule Kitsulan.Guilds.Directory do
     end
   end
 
+  defp persist(uid, op, row, attrs) do
+    Repo.transaction(fn ->
+      if op == :submit do
+        # Одновременно с переключением паузы заявка либо фиксируется первой,
+        # либо видит новое значение, даже при задержке сброса кеша на узле.
+        paused =
+          Repo.one!(
+            from s in Kitsulan.Instance.Settings,
+              where: s.id == 1,
+              select: s.directory_applications_paused,
+              lock: "FOR SHARE"
+          )
+
+        if paused,
+          do:
+            Repo.rollback(
+              Error.new(:failed_precondition, "Приём заявок в каталог приостановлен",
+                reason: :directory_applications_paused
+              )
+            )
+      end
+
+      if attrs do
+        row
+        |> Ecto.Changeset.change(Map.put(attrs, :version, Snowflake.next_id()))
+        |> Repo.insert_or_update!()
+      else
+        clear(row.guild_id)
+      end
+
+      Audit.instance!({:rpc, uid}, %{
+        kind: "directory.#{op}",
+        target_kind: "guild",
+        target_id: row.guild_id,
+        changes: %{"status" => [row.status, attrs && attrs.status]}
+      })
+    end)
+  end
+
   defp transition(:withdraw, %{version: v}, _, _) when v > 0, do: {:ok, nil}
 
-  defp transition(:review, %{status: status, share_with_partners: share}, r, _) do
+  defp transition(:review, %{status: status, share_with_partners: share} = row, r, state) do
     case {status, r.decision} do
       {:pending, :DIRECTORY_STATUS_APPROVED} when r.approve_sharing == share ->
-        {:ok, %{status: :approved}}
+        selected = not is_nil(row.preview_channel_id)
+
+        if r.approve_preview == selected and
+             (not selected or
+                not is_nil(
+                  preview(state, row.preview_channel_id, row.preview_name, row.preview_kind)
+                )) do
+          {:ok, %{status: :approved}}
+        else
+          invalid()
+        end
 
       {:pending, :DIRECTORY_STATUS_REJECTED} ->
         {:ok, %{status: :rejected}}
@@ -203,7 +340,26 @@ defmodule Kitsulan.Guilds.Directory do
     end
   end
 
-  defp transition(:submit, _, %{details: %{} = d}, g), do: details(d, g.name)
+  defp transition(:submit, _, %{details: %{} = d, preview: choice}, state) do
+    with {:ok, attrs} <- details(d, state.guild.name) do
+      case choice do
+        nil ->
+          {:ok,
+           Map.merge(attrs, %{preview_channel_id: nil, preview_name: nil, preview_kind: nil})}
+
+        %{channel_id: id, name: name, kind: kind} ->
+          case preview(state, id, name, kind) do
+            nil ->
+              invalid()
+
+            _ ->
+              {:ok,
+               Map.merge(attrs, %{preview_channel_id: id, preview_name: name, preview_kind: kind})}
+          end
+      end
+    end
+  end
+
   defp transition(_, _, _, _), do: invalid()
 
   def details(d, name) do

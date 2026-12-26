@@ -121,6 +121,18 @@ defmodule KitsulanWeb.Admin.SettingsTest do
              "число дней"
   end
 
+  test "администратор меняет паузу каталога без перезапуска", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/admin/settings")
+
+    for value <- [true, false] do
+      view
+      |> form("#admin-form", %{"directory_applications_paused" => to_string(value)})
+      |> render_submit()
+
+      assert Kitsulan.Guilds.Directory.applications_paused?() == value
+    end
+  end
+
   test "профиль альфы задаёт только начальные значения" do
     alpha = Instance.initial_settings("alpha")
     assert alpha.max_attachment_bytes == 256 * 1024 * 1024

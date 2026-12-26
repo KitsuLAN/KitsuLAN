@@ -135,6 +135,7 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_SHARED_THEME_LIMIT, 112
   field :ERROR_REASON_SAVED_MEDIA_LIMIT, 113
   field :ERROR_REASON_APPLICATION_LIMIT, 114
+  field :ERROR_REASON_DIRECTORY_APPLICATIONS_PAUSED, 115
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

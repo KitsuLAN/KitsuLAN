@@ -259,6 +259,7 @@ enum ErrorReason {
   ERROR_REASON_SHARED_THEME_LIMIT = 112;
   ERROR_REASON_SAVED_MEDIA_LIMIT = 113;
   ERROR_REASON_APPLICATION_LIMIT = 114;
+  ERROR_REASON_DIRECTORY_APPLICATIONS_PAUSED = 115;
 }
 
 // Что именно ограничено по частоте: клиент блокирует только это.

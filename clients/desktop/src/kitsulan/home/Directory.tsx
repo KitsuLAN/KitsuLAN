@@ -3,7 +3,11 @@ import {selectGuild} from '@app/features/navigation/commands/NavigationCommands'
 import {Button} from '@app/features/ui/button/Button';
 import {mailText as t} from '@app/kitsulan/auth/Email';
 import {homeApi} from '@app/kitsulan/home/HomeStore';
+import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import {ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import {ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {
+	type DirectoryChannel,
 	type DirectoryCard,
 	DirectoryStatus as Status,
 	DirectoryView as View,
@@ -43,7 +47,34 @@ function Category({
 }
 const languagePattern = '[a-zA-Z]{2,3}(-[a-zA-Z]{2})?';
 type Run = (job: () => Promise<unknown>, listingId?: bigint) => Promise<boolean>;
+function channelLabel(channel: DirectoryChannel) {
+	const kind =
+		channel.kind === ChannelKind.VOICE
+			? t('Голосовой', 'Voice')
+			: channel.kind === ChannelKind.NEWS
+				? t('Новости', 'News')
+				: t('Текстовый', 'Text');
+	return kind + ' · ' + channel.name;
+}
+
 function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; busy: boolean; close: () => void}) {
+	const [channels, setChannels] = useState<DirectoryChannel[]>();
+	const [previewId, setPreviewId] = useState(card.preview?.channelId ?? 0n);
+	useEffect(() => {
+		let active = true;
+		homeApi().home.listDirectoryChannels({guildId: card.guildId}).then(
+			(result) => {
+				if (active) setChannels(result.channels);
+			},
+			() => {
+				if (active) setError(t('Не удалось получить каналы. Откройте форму ещё раз.', 'Could not load channels. Reopen the form.'));
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, [card.guildId]);
+	const preview = channels?.find((ch) => ch.channelId === previewId);
 	const [shareWithPartners, setShare] = useState(card.details?.shareWithPartners ?? false);
 	const [category, setCategory] = useState(card.details?.category ?? 'gaming');
 	const [language, setLanguage] = useState(card.details?.language ?? t('ru', 'en'));
@@ -51,6 +82,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 	const [description, setDescription] = useState(card.details?.description ?? '');
 	const [error, setError] = useState('');
 	async function submit() {
+		if (!channels || (previewId && !preview)) return;
 		const values = tags
 			.split(',')
 			.map((s) => s.trim().toLowerCase())
@@ -75,6 +107,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 				homeApi().home.submitDirectory({
 					guildId: card.guildId,
 					version: card.version,
+					preview,
 					details: {description, category, language, tags: values, shareWithPartners},
 				}),
 			)
@@ -126,6 +159,19 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 				{t('До 10 тегов через запятую, по 2–30 символов', 'Up to 10 comma-separated tags, 2–30 characters each')}
 				<input maxLength={320} value={tags} onChange={(e) => setTags(e.target.value)} />
 			</label>
+			<label>
+				{t('Канал для локального каталога', 'Channel for the local directory')}
+				<select disabled={!channels || busy} value={previewId.toString()} onChange={(e) => setPreviewId(BigInt(e.target.value))}>
+					<option value="0">{t('Без предпросмотра', 'No preview')}</option>
+					{previewId !== 0n && !preview && (
+						<option disabled value={previewId.toString()}>{t('Выберите канал заново', 'Select a channel again')}</option>
+					)}
+					{channels?.map((ch) => (
+						<option key={ch.channelId.toString()} value={ch.channelId.toString()}>{channelLabel(ch)}</option>
+					))}
+				</select>
+				<small>{t('После одобрения показываем только название и тип. Визит и чтение сообщений остаются закрыты.', 'Approval shows only the name and type. It does not grant visits or message access.')}</small>
+			</label>
 			<label className={styles.share}>
 				<input type="checkbox" checked={shareWithPartners} onChange={(e) => setShare(e.target.checked)} />
 				{t(
@@ -141,7 +187,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 			</p>
 			{error && <p role="alert">{error}</p>}
 			<div className={styles.actions}>
-				<Button small type="submit" disabled={busy}>
+				<Button small type="submit" disabled={busy || !channels || (previewId !== 0n && !preview)}>
 					{t('Отправить на проверку', 'Submit for review')}
 				</Button>
 				<Button small type="button" variant="secondary" disabled={busy} onClick={close}>
@@ -153,12 +199,14 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 }
 
 function Listing({
+	paused,
 	card,
 	view,
 	admin,
 	busy,
 	run,
 }: {
+	paused: boolean;
 	card: DirectoryCard;
 	view: View;
 	admin: boolean;
@@ -175,6 +223,7 @@ function Listing({
 				homeApi().home.reviewDirectory({
 					...ref,
 					decision,
+					approvePreview: decision === Status.APPROVED && !!card.preview,
 					approveSharing: decision === Status.APPROVED && details?.shareWithPartners,
 				}),
 			guildId,
@@ -209,6 +258,12 @@ function Listing({
 						: t('Только локальный каталог', 'Local directory only')}
 				</strong>
 			)}
+			{card.preview && <p dir="auto">{t('Канал', 'Channel')} · {channelLabel(card.preview)}</p>}
+			{card.previewUnavailable && (
+				<p className={styles.warning}>
+					{t('Канал изменён или недоступен. Владельцу нужно обновить заявку.', 'The channel changed or is unavailable. The owner must update the application.')}
+				</p>
+			)}
 			{warning && (
 				<div className={styles.warning}>
 					{nsfw && <strong>{t('18+ · Только для взрослых', '18+ · Adults only')}</strong>}
@@ -219,7 +274,7 @@ function Listing({
 					)}
 				</div>
 			)}
-			{action === 'edit' ? (
+			{action === 'edit' && !paused ? (
 				<Application card={card} busy={busy} run={run} close={() => setAction(undefined)} />
 			) : (
 				<>
@@ -288,7 +343,7 @@ function Listing({
 							)}
 							{view === View.OWNED && (
 								<>
-									<Button small disabled={busy} onClick={() => setAction('edit')}>
+									<Button small disabled={busy || paused} onClick={() => setAction('edit')}>
 										{details ? t('Изменить заявку', 'Edit application') : t('Подать заявку', 'Apply')}
 									</Button>
 									{details && (
@@ -300,7 +355,7 @@ function Listing({
 							)}
 							{view === View.PENDING && (
 								<>
-									<Button small disabled={busy} onClick={() => review(Status.APPROVED)}>
+									<Button small disabled={busy || card.previewUnavailable} onClick={() => review(Status.APPROVED)}>
 										{details?.shareWithPartners
 											? t('Одобрить для инстанса и союза', 'Approve locally and for partners')
 											: t('Одобрить', 'Approve')}
@@ -365,6 +420,7 @@ export function Directory({admin}: {admin: boolean}) {
 	const [category, setCategory] = useState('');
 	const [language, setLanguage] = useState('');
 	const [pages, setPages] = useState([0n]);
+	const [paused, setPaused] = useState(false);
 	const [cards, setCards] = useState<DirectoryCard[]>([]);
 	const [next, setNext] = useState(0n);
 	const [revision, setRevision] = useState(0);
@@ -396,6 +452,7 @@ export function Directory({admin}: {admin: boolean}) {
 				try {
 					const result = await homeApi().home.listDirectory({view, query, category, language, beforeId});
 					if (active) {
+						setPaused(result.applicationsPaused);
 						setCards(result.cards);
 						setNext(result.nextBeforeId);
 					}
@@ -424,6 +481,10 @@ export function Directory({admin}: {admin: boolean}) {
 			setRevision((v) => v + 1);
 			return true;
 		} catch (cause) {
+			if (kitsulanError(cause)?.reason === ErrorReason.DIRECTORY_APPLICATIONS_PAUSED) {
+				setPaused(true);
+				return false;
+			}
 			if (
 				listingId !== undefined &&
 				cause instanceof ConnectError &&
@@ -477,6 +538,9 @@ export function Directory({admin}: {admin: boolean}) {
 					{t('Обновить', 'Refresh')}
 				</Button>
 			</div>
+			{paused && (view === View.OWNED || view === View.PENDING) && (
+				<p role="status">{t('Приём и изменение заявок приостановлены. Поданные заявки можно отозвать или рассмотреть.', 'New applications and edits are paused. Existing applications can still be withdrawn or reviewed.')}</p>
+			)}
 			{admin && view === View.PARTNERS && (
 				<details>
 					<summary>{t('Управление партнёрами', 'Manage partners')}</summary>
@@ -535,6 +599,7 @@ export function Directory({admin}: {admin: boolean}) {
 					<Listing
 						key={card.partnerOrigin + '#' + card.guildId.toString()}
 						card={card}
+						paused={paused}
 						admin={admin}
 						view={view}
 						busy={busy}

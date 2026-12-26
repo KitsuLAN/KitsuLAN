@@ -144,6 +144,39 @@ defmodule Kitsulan.Home.V1.DirectoryDetails do
   field :share_with_partners, 5, type: :bool, json_name: "shareWithPartners"
 end
 
+defmodule Kitsulan.Home.V1.DirectoryChannel do
+  @moduledoc """
+  Только локальный каталог. ID виден владельцу при выборе канала.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.home.v1.DirectoryChannel",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :uint64, json_name: "channelId"
+  field :name, 2, type: :string
+  field :kind, 3, type: Kitsulan.Guild.V1.ChannelKind, enum: true
+end
+
+defmodule Kitsulan.Home.V1.ListDirectoryChannelsRequest do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ListDirectoryChannelsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :uint64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Home.V1.ListDirectoryChannelsResponse do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ListDirectoryChannelsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channels, 1, repeated: true, type: Kitsulan.Home.V1.DirectoryChannel
+end
+
 defmodule Kitsulan.Home.V1.DirectoryCard do
   use Protobuf,
     full_name: "kitsulan.home.v1.DirectoryCard",
@@ -161,6 +194,8 @@ defmodule Kitsulan.Home.V1.DirectoryCard do
   field :content_warning, 9, type: :bool, json_name: "contentWarning"
   field :warning_text, 10, type: :string, json_name: "warningText"
   field :partner_origin, 11, type: :string, json_name: "partnerOrigin"
+  field :preview, 12, type: Kitsulan.Home.V1.DirectoryChannel
+  field :preview_unavailable, 13, type: :bool, json_name: "previewUnavailable"
 end
 
 defmodule Kitsulan.Home.V1.ListDirectoryRequest do
@@ -185,6 +220,7 @@ defmodule Kitsulan.Home.V1.ListDirectoryResponse do
 
   field :cards, 1, repeated: true, type: Kitsulan.Home.V1.DirectoryCard
   field :next_before_id, 2, type: :uint64, json_name: "nextBeforeId"
+  field :applications_paused, 3, type: :bool, json_name: "applicationsPaused"
 end
 
 defmodule Kitsulan.Home.V1.SubmitDirectoryRequest do
@@ -196,6 +232,7 @@ defmodule Kitsulan.Home.V1.SubmitDirectoryRequest do
   field :guild_id, 1, type: :uint64, json_name: "guildId"
   field :details, 2, type: Kitsulan.Home.V1.DirectoryDetails
   field :version, 3, type: :uint64
+  field :preview, 4, type: Kitsulan.Home.V1.DirectoryChannel
 end
 
 defmodule Kitsulan.Home.V1.SubmitDirectoryResponse do
@@ -232,6 +269,7 @@ defmodule Kitsulan.Home.V1.ReviewDirectoryRequest do
   field :version, 2, type: :uint64
   field :decision, 3, type: Kitsulan.Home.V1.DirectoryStatus, enum: true
   field :approve_sharing, 4, type: :bool, json_name: "approveSharing"
+  field :approve_preview, 5, type: :bool, json_name: "approvePreview"
 end
 
 defmodule Kitsulan.Home.V1.ReviewDirectoryResponse do

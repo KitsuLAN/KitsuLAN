@@ -162,10 +162,12 @@ defmodule Kitsulan.Guilds.Visit do
       Permissions.visitor?(state, c)
   end
 
+  def previewable?(state, c), do: c.kind in [:text, :news, :voice] and safe?(state, c)
+
   defp visible(state) do
     state.channels
     |> Map.values()
-    |> Enum.filter(&(&1.kind in [:text, :news, :voice] and safe?(state, &1)))
+    |> Enum.filter(&previewable?(state, &1))
     |> Enum.sort_by(&{&1.position, &1.id})
   end
 

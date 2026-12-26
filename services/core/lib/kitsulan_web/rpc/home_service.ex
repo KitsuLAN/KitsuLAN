@@ -16,6 +16,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
   rpc "SetDirectoryPeer", V1.SetDirectoryPeerRequest, V1.SetDirectoryPeerResponse, auth: :admin
   rpc "ExchangeDirectory", V1.ExchangeDirectoryRequest, V1.ExchangeDirectoryResponse, auth: :none
   rpc "ListDirectory", V1.ListDirectoryRequest, V1.ListDirectoryResponse
+  rpc "ListDirectoryChannels", V1.ListDirectoryChannelsRequest, V1.ListDirectoryChannelsResponse
   rpc "SubmitDirectory", V1.SubmitDirectoryRequest, V1.SubmitDirectoryResponse
   rpc "WithdrawDirectory", V1.WithdrawDirectoryRequest, V1.WithdrawDirectoryResponse
   rpc "ReviewDirectory", V1.ReviewDirectoryRequest, V1.ReviewDirectoryResponse, auth: :admin
@@ -48,13 +49,38 @@ defmodule KitsulanWeb.Rpc.HomeService do
 
   def exchange_directory(r, ctx), do: DirectoryPeers.exchange(r, ctx.remote_ip)
 
+  defp channel(c, include_id) do
+    %V1.DirectoryChannel{
+      channel_id: if(include_id, do: c.id, else: 0),
+      name: c.name,
+      kind: Proto.channel_kind_proto(c.kind)
+    }
+  end
+
+  def list_directory_channels(r, ctx) do
+    with {:ok, channels} <- Directory.choices(ctx.user.id, r.guild_id) do
+      {:ok, %V1.ListDirectoryChannelsResponse{channels: Enum.map(channels, &channel(&1, true))}}
+    end
+  end
+
   def list_directory(r, ctx) do
     with :ok <- directory_access(r.view, ctx.user),
          {:ok, rows, cursor} <- Directory.list(ctx.user, r) do
       cards =
         for {data, row} <- rows do
           data = if data.content_warning, do: data, else: %{data | warning_text: ""}
-          card = struct!(V1.DirectoryCard, data)
+          owner = r.view == :DIRECTORY_VIEW_OWNED
+          preview = if c = Map.get(data, :preview), do: channel(c, owner)
+
+          unavailable =
+            (owner or r.view == :DIRECTORY_VIEW_PENDING) and
+              not is_nil(row && row.preview_channel_id) and is_nil(preview)
+
+          card =
+            struct!(
+              V1.DirectoryCard,
+              Map.merge(data, %{preview: preview, preview_unavailable: unavailable})
+            )
 
           if row do
             status =
@@ -86,12 +112,21 @@ defmodule KitsulanWeb.Rpc.HomeService do
           end
         end
 
-      {:ok, %V1.ListDirectoryResponse{cards: cards, next_before_id: cursor}}
+      {:ok,
+       %V1.ListDirectoryResponse{
+         cards: cards,
+         next_before_id: cursor,
+         applications_paused: Directory.applications_paused?()
+       }}
     end
   end
 
   def submit_directory(r, ctx) do
-    with {:ok, _} <- Directory.command(ctx.user.id, :submit, r),
+    choice =
+      if p = r.preview,
+        do: %{channel_id: p.channel_id, name: p.name, kind: Proto.channel_kind(p.kind)}
+
+    with {:ok, _} <- Directory.command(ctx.user.id, :submit, %{r | preview: choice}),
          do: {:ok, %V1.SubmitDirectoryResponse{}}
   end
 
