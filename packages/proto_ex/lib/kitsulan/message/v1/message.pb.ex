@@ -706,6 +706,7 @@ defmodule Kitsulan.Message.V1.GetHistoryRequest do
   field :around_id, 5, type: :fixed64, json_name: "aroundId", oneof: 0
   field :limit, 6, type: :uint32
   field :visiting, 7, type: :bool
+  field :include_read_cursor, 8, type: :bool, json_name: "includeReadCursor"
 end
 
 defmodule Kitsulan.Message.V1.GetHistoryResponse do
@@ -721,6 +722,7 @@ defmodule Kitsulan.Message.V1.GetHistoryResponse do
   field :has_newer, 5, type: :bool, json_name: "hasNewer"
   field :state, 6, type: Kitsulan.Message.V1.ChannelState
   field :thread_starter, 7, type: Kitsulan.Message.V1.Message, json_name: "threadStarter"
+  field :last_read_message_id, 8, type: :fixed64, json_name: "lastReadMessageId"
 end
 
 defmodule Kitsulan.Message.V1.GetHistoriesRequest do

@@ -787,6 +787,8 @@ message GetHistoryRequest {
   // 0 — по умолчанию ядра; не больше предела ядра.
   uint32 limit = 6;
   bool visiting = 7;
+  // Запросить сохранённую позицию чтения при открытии ветки вне Synced.
+  bool include_read_cursor = 8;
 }
 
 message GetHistoryResponse {
@@ -802,6 +804,8 @@ message GetHistoryResponse {
   // Ветка из сообщения (Р360), страница дошла до начала ветки: исходное
   // сообщение канала. Нет — удалено или истории канала не прочесть.
   Message thread_starter = 7;
+  // Только собственная отметка. При визите или отсутствии отметки — 0.
+  fixed64 last_read_message_id = 8;
 }
 
 message GetHistoriesRequest {

@@ -130,6 +130,15 @@ defmodule Kitsulan.Messages.ReadStates do
     count
   end
 
+  @doc "Сохранённая позиция для уже авторизованной страницы истории, без создания отметки."
+  def cursor(user_id, channel_id) do
+    Repo.one(
+      from r in ReadState,
+        where: r.user_id == ^user_id and r.channel_id == ^channel_id,
+        select: r.last_read_message_id
+    ) || 0
+  end
+
   @doc "Прочитанное в канале; строки нет — отсчёт от вступления."
   @spec get(non_neg_integer(), non_neg_integer(), map()) :: ReadState.t()
   def get(user_id, channel_id, member) do

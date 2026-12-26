@@ -22,6 +22,12 @@ export function knownChannelMessages(channelId: string): KnownChannelMessages {
 	};
 }
 
+/** В архиве и без подписки на ветку позиция чтения не приходит в Synced. */
+export function restoreThreadCursor(channelId: string, cursor: bigint): void {
+	if (cursor <= 0n || ReadStates.getIfExists(channelId)?.ackedManually) return;
+	ReadStates.handleMessageAck({channelId, messageId: cursor.toString(), manual: false});
+}
+
 /** Сообщение, каким его сейчас показывает Fluxer; нет в окне — `undefined`. */
 export function knownMessage(channelId: string, messageId: string): WireMessage | undefined {
 	return Messages.getMessage(channelId, messageId)?.toJSON();

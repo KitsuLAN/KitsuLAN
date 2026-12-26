@@ -305,6 +305,18 @@ defmodule KitsulanWeb.ForumChannelTest do
     {:ok, _} = patch_post(ctx, id, archived: true)
     assert {:ok, %{threads: [%{count: 1}]}} = unreads(ctx, c.channel_id, [{id, id}])
 
+    # Архивная ветка отсутствует в Synced. История возвращает сохранённую
+    # отметку читателя, а не последний ответ и не отметку автора.
+    req = %M.GetHistoryRequest{channel_id: id, include_read_cursor: true}
+
+    assert {:ok, %{last_read_message_id: ^id}} =
+             call(ctx.conn, @messages, "GetHistory", req, token: ctx.owner)
+
+    assert {:ok, %{last_read_message_id: 0}} =
+             call(ctx.conn, @messages, "GetHistory", %{req | include_read_cursor: false},
+               token: ctx.owner
+             )
+
     assert {:error, "invalid_argument", _, _} =
              unreads(ctx, c.channel_id, List.duplicate({id, id}, 41))
 

@@ -741,6 +741,11 @@ defmodule KitsulanWeb.Rpc.MessageService do
          has_older: page.has_older,
          has_newer: page.has_newer,
          state: Proto.channel_state(page.state, guild_id),
+         last_read_message_id:
+           if(r.include_read_cursor,
+             do: Messages.ReadStates.cursor(ctx.user.id, r.channel_id),
+             else: 0
+           ),
          thread_starter:
            page.thread_starter &&
              Proto.message(page.thread_starter, guild_id, ctx.user.id, page.replies)

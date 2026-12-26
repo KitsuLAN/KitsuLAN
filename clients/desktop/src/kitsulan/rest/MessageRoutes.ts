@@ -5,7 +5,7 @@
 import {NOTIFICATION_NSFW} from '@app/kitsulan/push/NotificationFlags';
 import type {BulkDeleteMyMessagesFilter} from '@app/features/user/commands/UserCommands';
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
-import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
+import {knownMessage, restoreThreadCursor} from '@app/kitsulan/gateway/MessageWindow';
 import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {threadStarterMessage, wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
@@ -489,10 +489,13 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
 	route('GET', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
-		const guild = target.gateway.translateContext().guild(target.guildId);
+		const initial = target.gateway.translateContext();
+		const guild = initial.guild(target.guildId);
+		const includeReadCursor = !guild?.visiting && initial.thread(target.channelId) !== undefined;
 		const response = await request.api.message.getHistory(
 			{
 				visiting: guild?.visiting === true,
+				includeReadCursor,
 				channelId: target.channelId,
 				anchor: anchor((key) => request.query.get(key)),
 				limit: positive(request.query.get('limit')),
@@ -511,6 +514,9 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const messages = wireMessagesNewestFirst(response.messages, response, context);
 		// Ветка из сообщения (Р360), страница дошла до её начала: первым — исходное, как у Fluxer.
 		const thread = context.thread(target.channelId);
+		if (includeReadCursor && thread && initial.selfId === context.selfId && !request.signal?.aborted) {
+			restoreThreadCursor(id(target.channelId), response.lastReadMessageId);
+		}
 		if (thread?.fromMessage === true && !response.hasOlder) {
 			messages.push(threadStarterMessage(thread, starter, response, context));
 		}
