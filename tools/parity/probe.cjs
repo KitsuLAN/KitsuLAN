@@ -417,6 +417,22 @@ async function checkCommunicationPrivacy() {
 	for (const body of [{incoming_call_flags: 32}, {group_dm_add_permission_flags: 40}]) {
 		await assert.rejects(patch({body}), {status: 400});
 	}
+	const {Message} = loadModule('../../features/messaging/models/MessagingMessage.ts', {
+		__esModule: true,
+		default: {
+			isBlocked: () => false, getUser: id => ({id, toJSON: () => ({id})}),
+			hydrateMessageReactions() {}, getMessageReactions: () => [],
+		},
+		LRUMap: class extends Map { constructor() { super(); } }, MessageStates: {SENT: 0}, extractEmbeddableCodeLinkContent: () => '',
+		findThemes: () => [], findInvites: () => [],
+	});
+	const callInfo = {participants: ['8'], ended_timestamp: '2026-12-26T14:39:00.000Z'};
+	const message = new Message({
+		id: '123', channel_id: '43', author: {id: '8'}, timestamp: '2026-12-26T14:33:00.000Z',
+		content: '', call: callInfo,
+	}, {skipUserCache: true});
+	assert.deepEqual(message.toJSON().call, callInfo);
+	assert.deepEqual(message.withUpdates({blocked: true}).toJSON().call, callInfo);
 	const {CALL_ROUTES} = loadModule('CallRoutes.ts', deps);
 	const check = CALL_ROUTES.find(r => r.method === 'GET').handler;
 	for (const ringable of [true, false]) {

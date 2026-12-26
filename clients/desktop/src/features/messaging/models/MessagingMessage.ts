@@ -335,7 +335,7 @@ export class Message {
 				message_reference: updates.message_reference ?? this.messageReference,
 				referenced_message: updates.referenced_message ?? this.referencedMessage?.toJSON(),
 				message_snapshots: updates.message_snapshots ?? this.messageSnapshots,
-				call: updates.call ?? this.call,
+				call: updates.call ?? wireMessageCall(this.call),
 				state: updates.state ?? this.state,
 				nonce: updates.nonce ?? this.nonce,
 				blocked: updates.blocked ?? this.blocked,
@@ -510,7 +510,7 @@ export class Message {
 			message_reference: this.messageReference,
 			referenced_message: this.referencedMessage?.toJSON(),
 			message_snapshots: this.messageSnapshots,
-			call: this.call,
+			call: wireMessageCall(this.call),
 			state: this.state,
 			nonce: this.nonce,
 			blocked: this.blocked,
@@ -523,7 +523,6 @@ export class Message {
 		return {
 			...this.toJSON(),
 			referenced_message: this.referencedMessage?.toBootStateJSON(),
-			call: wireMessageCall(this.call),
 		};
 	}
 }
