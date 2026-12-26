@@ -41364,3 +41364,15 @@ msgstr "Hold Shift while clicking the call button to start without ringing."
 #: src/features/voice/utils/CallUtils.tsx
 msgid "Connecting without ringing"
 msgstr "Connecting without ringing"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming video call"
+msgstr "Incoming video call"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming call from {name}"
+msgstr "Incoming call from {name}"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming video call from {name}"
+msgstr "Incoming video call from {name}"

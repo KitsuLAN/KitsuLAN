@@ -2,7 +2,8 @@
 
 import {getExtendedWindow, supportsRequestIdleCallback} from '@app/features/platform/types/Browser';
 
-const FLOATING_PORTAL_SELECTOR = '[data-floating-ui-portal]';
+// The call manager keeps its portal mounted between calls, even while empty.
+const FLOATING_PORTAL_SELECTOR = '[data-floating-ui-portal]:not([data-incoming-call-portal])';
 const PORTAL_CLEANUP_TIMEOUT_MS = 200;
 
 let cleanupScheduled = false;

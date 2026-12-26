@@ -440,3 +440,6 @@ export function formatScreenShareTargetLabel(i18n: I18n, target: ScreenShareTarg
 	}
 	return formatScreenShareResolutionLabel(target.width, target.height);
 }
+export const INCOMING_VIDEO_CALL_DESCRIPTOR = msg({message: 'Incoming video call'});
+export const INCOMING_CALL_FROM_DESCRIPTOR = msg({message: 'Incoming call from {name}'});
+export const INCOMING_VIDEO_CALL_FROM_DESCRIPTOR = msg({message: 'Incoming video call from {name}'});

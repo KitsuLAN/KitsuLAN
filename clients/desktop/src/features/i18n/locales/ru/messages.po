@@ -41543,3 +41543,15 @@ msgstr "Удерживайте Shift при нажатии на кнопку з�
 #: src/features/voice/utils/CallUtils.tsx
 msgid "Connecting without ringing"
 msgstr "Подключаемся без вызова"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming video call"
+msgstr "Входящий видеозвонок"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming call from {name}"
+msgstr "Входящий звонок от {name}"
+
+#: src/features/voice/utils/VoiceMessageDescriptors.ts
+msgid "Incoming video call from {name}"
+msgstr "Входящий видеозвонок от {name}"

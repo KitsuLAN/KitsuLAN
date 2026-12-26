@@ -134,3 +134,36 @@ test('Shift already required by the call shortcut does not make the call quiet',
 	press({type: 'press', shiftKey: false});
 	assert.deepEqual(starts, [['dm', false], ['dm', true], ['dm', false]]);
 });
+
+test('incoming call layout switches with viewport and keeps the card in bounds', () => {
+	const geometry = load('../ui/floating_pane/FloatingPaneMath.ts', {});
+	const placement = load('components/IncomingCallPlacement.ts', {floating_pane: geometry});
+	const wide = {width: 1280, height: 720};
+	assert.equal(placement.resolveIncomingCallMode(wide, false), 'free');
+	assert.equal(placement.resolveIncomingCallMode({...wide, height: 719}, false), 'snap');
+	assert.equal(placement.resolveIncomingCallMode({...wide, width: 1279}, false), 'snap');
+	assert.equal(placement.resolveIncomingCallMode(wide, true), 'banner');
+	const bounds = geometry.getBoundsForSize(wide, {width: 384, height: 117}, 16, 36);
+	assert.deepEqual(geometry.clampPoint({x: 1500, y: -1}, bounds), {x: 880, y: 52});
+	assert.equal(placement.pickAnchorForRelease({x: 878, y: 580}, {x: 0, y: 0}, bounds), 'bottom-right');
+});
+
+test('withdrawing the last card cannot redirect shortcuts away from its successor', () => {
+	const presented = load('state/PresentedIncomingCall.ts', {}).default;
+	presented.present('a');
+	presented.present('b');
+	presented.withdraw('a');
+	assert.equal(presented.channelId, 'b');
+	presented.withdraw('b');
+	assert.equal(presented.channelId, null);
+});
+
+test('silent incoming call preference still suppresses and stops ringing', () => {
+	const {resolveIncomingRingCommand} = load('components/IncomingCallManagerStateMachine.ts', {
+		UserConstants: {IncomingCallFlags: {SILENT_EVERYONE: 8}},
+	});
+	const signals = {shouldPlayIncomingRing: true, ringSoundEnabled: true, ringActive: false, flags: 8};
+	assert.equal(resolveIncomingRingCommand(signals), 'none');
+	assert.equal(resolveIncomingRingCommand({...signals, ringActive: true}), 'stop');
+	assert.equal(resolveIncomingRingCommand({...signals, flags: 0}), 'start');
+});
