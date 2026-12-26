@@ -462,4 +462,20 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     assert {%{embeds: []}, _} = stored(conn, ctx, message.message_id)
     assert calls() == []
   end
+
+  test "фоновое превью сохраняет предупреждение при недоступности фильтра", ctx do
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 2},
+               token: ctx.owner
+             )
+
+    m = send_text(ctx.conn, ctx, "https://fox.example/picture.png")
+    settle()
+    {stored, _} = stored(ctx.conn, ctx, m.message_id)
+    assert [%{image: %{media_check: "unverified", sensitive: true}}] = stored.embeds
+  end
 end

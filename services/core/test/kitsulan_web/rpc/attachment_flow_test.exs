@@ -474,7 +474,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                ctx.conn,
                @messages,
                "GetHistory",
-               %M.GetHistoryRequest{channel_id: ctx.channel_id}, token: ctx.member)
+               %M.GetHistoryRequest{channel_id: ctx.channel_id},
+               token: ctx.member
+             )
 
     assert Enum.find(page, &(&1.message_id == m.message_id)).attachments == m.attachments
     assert {:ok, _} = update.(0, ctx.owner)
@@ -1780,5 +1782,82 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
     assert {:error, "permission_denied", _, _} =
              delete_attachment(conn, forwarded, 0, hex, ctx.owner)
+  end
+
+  test "пересылка и личная копия сохраняют предупреждение после выключения фильтра", ctx do
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 2},
+               token: ctx.owner
+             )
+
+    {:ok, %{message: original}} = send_with(ctx.conn, ctx, [String.duplicate("c", 64)])
+    assert [%{media_check: "unverified"}] = original.attachments
+
+    save = %M.SaveMediaRequest{
+      channel_id: ctx.channel_id,
+      message_id: original.message_id,
+      source: {:attachment_index, 0},
+      name: "Test"
+    }
+
+    {:ok, %{item: item}} = call(ctx.conn, @messages, "SaveMedia", save, token: ctx.member)
+    assert item.file.media_check == "unverified"
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 0},
+               token: ctx.owner
+             )
+
+    {:ok, %{message: copy}} = forward(ctx.conn, ctx, ctx.channel_id, original)
+    assert [%{media_check: "unverified", sensitive: true}] = copy.forward.attachments
+    send = %M.SendMessageRequest{channel_id: ctx.channel_id, saved_media_id: item.id}
+    {:ok, %{message: resent}} = call(ctx.conn, @messages, "SendMessage", send, token: ctx.member)
+    assert [%{media_check: "unverified", sensitive: true}] = resent.attachments
+  end
+
+  test "новая пересылка и медиапост учитывают текущий фильтр назначения", ctx do
+    hex = String.duplicate("c", 64)
+    {:ok, %{message: original}} = send_with(ctx.conn, ctx, [hex])
+    assert [%{media_check: ""}] = original.attachments
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: 2},
+               token: ctx.owner
+             )
+
+    {:ok, %{message: copy}} = forward(ctx.conn, ctx, ctx.channel_id, original)
+    assert [%{media_check: "unverified", sensitive: true}] = copy.forward.attachments
+
+    create = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      name: "Кадры",
+      kind: :CHANNEL_KIND_MEDIA
+    }
+
+    {:ok, %{channel: c}} =
+      call(ctx.conn, "kitsulan.guild.v1.GuildService", "CreateChannel", create, token: ctx.owner)
+
+    post = %M.CreateForumPostRequest{
+      channel_id: c.channel_id,
+      name: "Рейд",
+      attachments: [%M.AttachmentRef{blake3: bin(hex), file_name: "raid.png"}]
+    }
+
+    {:ok, %{message: starter}} =
+      call(ctx.conn, @messages, "CreateForumPost", post, token: ctx.member)
+
+    assert [%{media_check: "unverified", sensitive: true}] = starter.attachments
   end
 end

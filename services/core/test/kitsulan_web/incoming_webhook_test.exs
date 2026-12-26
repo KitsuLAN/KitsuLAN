@@ -563,4 +563,36 @@ defmodule KitsulanWeb.IncomingWebhookTest do
     assert limited.status == 429
     assert [_] = get_resp_header(limited, "retry-after")
   end
+
+  test "фильтр без ролей проверяет файл вебхука и все изображения карточки", ctx do
+    node_for_media()
+    %{token: token} = create(ctx)
+
+    assert {:ok, _} =
+             rpc(ctx, "UpdateGuild", %G.UpdateGuildRequest{
+               guild_id: ctx.guild_id,
+               explicit_content_filter: 1
+             })
+
+    url = "https://example.org/icon.png"
+
+    payload = %{
+      embeds: [
+        %{
+          title: "Test",
+          author: %{name: "Author", icon_url: url},
+          footer: %{text: "Footer", icon_url: url},
+          thumbnail: %{url: url},
+          image: %{url: "attachment://a.png"}
+        }
+      ]
+    }
+
+    assert multipart(token, payload, "data").status == 200
+    assert [%{attachments: [file], embeds: [card]}] = history(ctx, ctx.public)
+
+    for media <- [file, card.image, card.thumbnail, card.author_icon, card.footer_icon] do
+      assert %{sensitive: true, media_check: "unverified"} = media
+    end
+  end
 end

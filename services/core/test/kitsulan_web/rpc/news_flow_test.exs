@@ -813,4 +813,25 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
     keys = for entry <- entries, change <- entry.changes, uniq: true, do: change.key
     assert "nsfw" in keys and "content_warning" in keys
   end
+
+  test "публикация из открытого источника проходит фильтр получателя", ctx do
+    {:ok, _} = follow(ctx.conn, ctx)
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %G.UpdateGuildRequest{guild_id: ctx.target_guild, explicit_content_filter: 1},
+               token: ctx.owner
+             )
+
+    source = send!(ctx.conn, ctx, "News", files: [String.duplicate("a", 64)])
+    assert [%{media_check: ""}] = source.attachments
+    {:ok, _} = publish(ctx.conn, ctx, source)
+    assert Delivery.drain() == 1
+
+    assert [%{attachments: [%{media_check: "unverified", sensitive: true}]}] =
+             copies(ctx.conn, ctx)
+  end
 end

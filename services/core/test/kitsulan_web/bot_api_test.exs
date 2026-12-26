@@ -121,6 +121,7 @@ defmodule KitsulanWeb.BotAPITest do
     assert req(c, :get, c.path <> "/18446744073709551615").status == 400
     grant(c, [])
     assert req(c, :post, c.path, %{content: "bad", embeds: [%{}]}).status == 400
+    assert req(c, :post, c.path, %{content: "bad", attachments: [%{}]}).status == 400
     assert req(c, :post, c.path, %{content: " "}).status == 400
   end
 

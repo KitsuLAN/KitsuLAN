@@ -5,6 +5,6 @@ WORKDIR /bench
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 RUN mkdir /run/media && chown nobody:nogroup /run/media
-COPY service.mjs ./
+COPY classifier.mjs service.mjs ./
 USER nobody
 ENTRYPOINT ["node", "service.mjs"]
