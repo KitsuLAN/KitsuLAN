@@ -74,6 +74,7 @@ defmodule KitsulanWeb.ErrorHTML do
       </head>
       <body>
         <main class="card">
+          <p class="brand">KitsuLAN</p>
           <p class="instance">{@instance}</p>
           <h1>{@title}</h1>
           <p>{@text}</p>

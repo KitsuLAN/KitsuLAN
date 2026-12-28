@@ -31,21 +31,18 @@ defmodule KitsulanWeb.OAuthController do
       {:ok, code} ->
         conn
         |> clear()
-        |> html("""
-        <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>Вход в KitsuLAN</title>
-        <h1>Вход в KitsuLAN</h1>
+        |> page("Вход в KitsuLAN", """
         <p>Внешний аккаунт — <strong>#{escape(account.name)}</strong></p>
         <p>Введите код только в том окне KitsuLAN, где начали вход. Никому его не сообщайте.</p>
-        <h2><code>#{code}</code></h2>
-        <p>Код действует 5 минут с начала входа. Если вы не запрашивали вход, закройте страницу.</p></html>
+        <h2 class="login-code"><code>#{escape(code)}</code></h2>
+        <p>Код действует 5 минут с начала входа. Если вы не запрашивали вход, закройте страницу.</p>
         """)
 
       _ ->
         conn
         |> clear()
         |> put_status(400)
-        |> text(
+        |> notice(
           "Вход не подтверждён. Проверьте разрешение в настройках безопасности KitsuLAN и начните заново."
         )
     end
@@ -58,16 +55,13 @@ defmodule KitsulanWeb.OAuthController do
 
       conn
       |> put_resp_cookie(@cookie, {:confirm, flow.uid, flow.key, account, csrf}, @opts)
-      |> html("""
-      <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>Подключение к KitsuLAN</title>
-      <h1>Подтвердите привязку</h1>
+      |> page("Подтвердите привязку", """
       <p>Профиль KitsuLAN — <strong>#{escape(username)}</strong></p>
       <p>#{escape(service)} — <strong>#{escape(account.name)}</strong></p>
       <p>Привязку увидите только вы. Если это не ваши аккаунты, закройте страницу.</p>
       <form method="post" action="/connections/oauth/confirm">
       <input type="hidden" name="csrf" value="#{csrf}">
-      <button>Связать аккаунты</button></form></html>
+      <button>Связать аккаунты</button></form>
       """)
     else
       _ -> failed(conn)
@@ -80,7 +74,7 @@ defmodule KitsulanWeb.OAuthController do
          %{id: _} = provider <- OAuth.find(account.provider),
          true <- account[:provider_key] == OAuth.provider_key(provider),
          {:ok, :ok} <- Connections.finish_oauth(uid, key, account) do
-      conn |> clear() |> text("Аккаунты связаны. Можно вернуться в KitsuLAN.")
+      conn |> clear() |> notice("Аккаунты связаны. Можно вернуться в KitsuLAN.")
     else
       _ -> failed(conn)
     end
@@ -94,7 +88,34 @@ defmodule KitsulanWeb.OAuthController do
       conn
       |> clear()
       |> put_status(400)
-      |> text("Не удалось подтвердить аккаунт. Начните заново в KitsuLAN.")
+      |> notice("Не удалось подтвердить аккаунт. Начните заново в KitsuLAN.")
+
+  defp notice(conn, message) do
+    title = if conn.status == 400, do: "Подтверждение не удалось", else: "Готово"
+    page(conn, title, "<p>#{escape(message)}</p>")
+  end
+
+  defp page(conn, title, content) do
+    html(conn, """
+    <!doctype html>
+    <html lang="ru">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>#{escape(title)} · KitsuLAN</title>
+      <link rel="stylesheet" href="/passkey/page.css">
+    </head>
+    <body>
+      <main class="card">
+        <p class="brand">KitsuLAN</p>
+        <p class="instance">#{escape(conn.host)}</p>
+        <h1>#{escape(title)}</h1>
+        #{content}
+      </main>
+    </body>
+    </html>
+    """)
+  end
 
   defp escape(s), do: s |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 end

@@ -105,6 +105,7 @@ defmodule KitsulanWeb.PasskeyHTML do
           data-relay={if is_map(@relay), do: Jason.encode!(@relay)}
           data-relay-error={if is_atom(@relay) and @relay != nil, do: @relay}
         >
+          <p class="brand">KitsuLAN</p>
           <p class="instance">{@instance}</p>
           <h1>{@t.title}</h1>
           <p id="intro">{@t.open_from_app}</p>

@@ -7,7 +7,7 @@ defmodule KitsulanWeb.Router do
 
     plug :put_secure_browser_headers, %{
       "content-security-policy" =>
-        "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       "cache-control" => "no-store",
       "referrer-policy" => "no-referrer"
     }

@@ -101,11 +101,17 @@ defmodule KitsulanWeb.OAuthConnectionTest do
     end)
 
     cb = "/connections/oauth/callback/git?code=test&state=" <> query["state"]
-    assert response(get(build_conn(), cb), 400)
+    assert html_response(get(build_conn(), cb), 400) =~ ~s(href="/passkey/page.css")
     assert response(get(recycle(conn), cb <> "x"), 400)
     page = get(recycle(conn), cb)
     body = html_response(page, 200)
     assert body =~ "otter"
+    assert body =~ ~s(href="/passkey/page.css")
+    assert [policy] = get_resp_header(page, "content-security-policy")
+    assert policy =~ "style-src 'self'"
+    assert policy =~ "default-src 'none'"
+    assert policy =~ "form-action 'self'"
+    assert policy =~ "frame-ancestors 'none'"
     [_, csrf] = Regex.run(~r/name="csrf" value="([^"]+)"/, body)
     path = "/connections/oauth/confirm"
     assert response(post(recycle(page), path, %{"csrf" => "bad"}), 400)

@@ -5,10 +5,9 @@ import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import type {PreviewOauthConsentResponse} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import styles from './ConsentPage.module.css';
+import {AccountPicker, ServicePage, text as t} from '@app/kitsulan/standalone/ServicePage';
 
 const query = location.search.slice(1);
-const t = (ru: string, en: string) => (navigator.language.startsWith('ru') ? ru : en);
 const title = t('Доступ к аккаунту', 'Account access');
 document.title = title + ' · KitsuLAN';
 
@@ -79,76 +78,68 @@ function ConsentPage() {
 	}
 	const scopes = preview?.scope.split(' ') ?? [];
 	return (
-		<main className={styles.page}>
-			<section>
-				<small>KitsuLAN · {location.host}</small>
-				<h1>{title}</h1>
-				{preview ? (
-					<>
-						<p>
-							<strong dir="auto">{preview.name}</strong> · ID {preview.applicationId.toString()}
-						</p>
-						<p>
-							{t('Аккаунт', 'Account')} <bdi>@{preview.username}</bdi>
-						</p>
-						<p>
-							{t('После ответа вы перейдёте по адресу', 'After your decision you will go to')}{' '}
-							<code>{preview.redirectUri}</code>
-						</p>
-						{scopes.includes('identify') && (
-							<p>
-								{t(
-									'Приложение получит ID, имя пользователя и отображаемое имя.',
-									'The app will receive your ID, username and display name.',
-								)}
-							</p>
-						)}
-						{scopes.includes('guilds') && (
-							<label>
-								<input
-									type="checkbox"
-									checked={guilds}
-									disabled={busy || scopes.length === 1}
-									onChange={(e) => setGuilds(e.target.checked)}
-								/>{' '}
-								{t('Передать названия и ID моих сообществ', 'Share my community names and IDs')}
-							</label>
-						)}
+		<ServicePage>
+			<h1>{title}</h1>
+			{preview ? (
+				<>
+					<p>
+						<strong><bdi>{preview.name}</bdi></strong> · ID {preview.applicationId.toString()}
+					</p>
+					<p>
+						{t('Аккаунт', 'Account')} <bdi>@{preview.username}</bdi>
+					</p>
+					<p>
+						{t('После ответа вы перейдёте по адресу', 'After your decision you will go to')}{' '}
+						<code dir="ltr">{preview.redirectUri}</code>
+					</p>
+					{scopes.includes('identify') && (
 						<p>
 							{t(
-								'Доступ на срок до 30 дней. Его можно отозвать в настройках авторизованных приложений.',
-								'Access lasts up to 30 days. Revoke it under Authorized applications.',
+								'Приложение получит ID, имя пользователя и отображаемое имя.',
+								'The app will receive your ID, username and display name.',
 							)}
 						</p>
-						<button disabled={busy} onClick={() => decide(true)}>
-							{t('Разрешить', 'Authorize')}
-						</button>
-						<button disabled={busy} onClick={() => decide(false)}>
-							{t('Отказать', 'Deny')}
-						</button>
-						<button disabled={busy} onClick={() => setPreview(undefined)}>
-							{t('Сменить аккаунт', 'Switch account')}
-						</button>
-					</>
-				) : (
-					<>
-						<p>{t('Выберите аккаунт для просмотра запроса.', 'Choose an account to review the request.')}</p>
-						{accounts.map((a) => (
-							<button key={a.userId} disabled={busy} onClick={() => choose(a)}>
-								{a.userData?.username ?? a.userId}
-							</button>
-						))}
-						<a href="/" target="_blank" rel="noopener noreferrer">
-							{t('Войти в новой вкладке', 'Sign in in a new tab')}
-						</a>
-						<button disabled={busy} onClick={load}>
-							{t('Обновить список', 'Refresh accounts')}
-						</button>
-					</>
-				)}
-				{error && <p role="alert">{error}</p>}
-			</section>
-		</main>
+					)}
+					{scopes.includes('guilds') && (
+						<label>
+							<input
+								type="checkbox"
+								checked={guilds}
+								disabled={busy || scopes.length === 1}
+								onChange={(e) => setGuilds(e.target.checked)}
+							/>{' '}
+							{t('Передать названия и ID моих сообществ', 'Share my community names and IDs')}
+						</label>
+					)}
+					<p>
+						{t(
+							'Доступ на срок до 30 дней. Его можно отозвать в настройках авторизованных приложений.',
+							'Access lasts up to 30 days. Revoke it under Authorized applications.',
+						)}
+					</p>
+					<button data-action="primary" disabled={busy} onClick={() => decide(true)}>
+						{t('Разрешить', 'Authorize')}
+					</button>
+					<button disabled={busy} onClick={() => decide(false)}>
+						{t('Отказать', 'Deny')}
+					</button>
+					<button disabled={busy} onClick={() => setPreview(undefined)}>
+						{t('Сменить аккаунт', 'Switch account')}
+					</button>
+				</>
+			) : (
+				<>
+					<AccountPicker
+						accounts={accounts}
+						busy={busy}
+						choose={choose}
+						load={load}
+						prompt={t('Выберите аккаунт для просмотра запроса.', 'Choose an account to review the request.')}
+					/>
+				</>
+			)}
+			{error && <p role="alert">{error}</p>}
+		</ServicePage>
 	);
 }
 const root = document.getElementById('root');

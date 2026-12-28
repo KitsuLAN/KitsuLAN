@@ -69,6 +69,7 @@ defmodule KitsulanWeb.LinkHTML do
       </head>
       <body>
         <main class="card">
+          <p class="brand">KitsuLAN</p>
           <p class="instance">{@instance}</p>
           <h1>{@title}</h1>
           <p>{@made_by}:</p>

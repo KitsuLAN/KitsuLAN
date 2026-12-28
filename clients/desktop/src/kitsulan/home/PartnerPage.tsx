@@ -8,9 +8,8 @@ import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {type DirectoryCard, DirectoryView} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
 import {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import styles from '@app/kitsulan/applications/ConsentPage.module.css';
+import {AccountPicker, ServicePage, text as t} from '@app/kitsulan/standalone/ServicePage';
 
-const t = (ru: string, en: string) => (navigator.language.startsWith('ru') ? ru : en);
 const title = t('Сообщество', 'Community');
 document.title = title + ' · KitsuLAN';
 const rawId = location.hash.slice(1);
@@ -98,83 +97,73 @@ function PartnerPage() {
 		}
 	}
 	return (
-		<main className={styles.page}>
-			<section>
-				<small>KitsuLAN · {location.host}</small>
-				{id === 0n || id > 9223372036854775807n ? (
-					<p role="alert">{t('Неверная ссылка', 'Invalid link')}</p>
-				) : card && account ? (
-					<>
-						<h1 dir="auto">{card.name}</h1>
+		<ServicePage>
+			{id === 0n || id > 9223372036854775807n ? (
+				<p role="alert">{t('Неверная ссылка', 'Invalid link')}</p>
+			) : card && account ? (
+				<>
+					<h1 dir="auto">{card.name}</h1>
+					<p>
+						{t('Аккаунт', 'Account')} <bdi>{account.userData?.username ?? account.userId}</bdi>
+					</p>
+					{card.nsfw && <strong>{t('18+ · Только для взрослых', '18+ · Adults only')}</strong>}
+					{card.contentWarning && (
 						<p>
-							{t('Аккаунт', 'Account')} <bdi>{account.userData?.username ?? account.userId}</bdi>
+							{t('Предупреждение о содержимом', 'Content warning')} {card.warningText}
 						</p>
-						{card.nsfw && <strong>{t('18+ · Только для взрослых', '18+ · Adults only')}</strong>}
-						{card.contentWarning && (
-							<p>
-								{t('Предупреждение о содержимом', 'Content warning')} {card.warningText}
-							</p>
-						)}
-						<p>
-							{categories(t).get(card.details?.category ?? '')} · {card.details?.language.toUpperCase()}
-						</p>
-						<p dir="auto">{card.details?.description}</p>
-						<p>{card.details?.tags.map((tag) => '#' + tag).join(' ')}</p>
-						{card.member ? (
-							<>
-								<p>{t('Вы состоите в этом сообществе.', 'You are a member of this community.')}</p>
-								<a onClick={() => selectLocalAccount(account)} href={'/channels/' + id.toString() + '/lobby'}>
-									{t('Открыть сообщество', 'Open community')}
-								</a>
-							</>
-						) : (
-							<>
-								{confirm && (
-									<p>
-										{t(
-											'Я ознакомился с предупреждением и подтверждаю, что могу просматривать это содержимое.',
-											'I have read the warning and confirm I can view this content.',
-										)}
-									</p>
-								)}
-								<button disabled={busy || !card.joinable} onClick={join}>
-									{!card.joinable
-										? t('Вход недоступен', 'Unavailable')
-										: confirm
-											? t('Подтвердить и вступить', 'Confirm and join')
-											: t('Вступить', 'Join')}
-								</button>
-							</>
-						)}
-						<button disabled={busy} onClick={() => setCard(undefined)}>
-							{t('К выбору аккаунта', 'Back to accounts')}
-						</button>
-					</>
-				) : (
-					<>
-						<h1>{title}</h1>
-						<p>
-							{t(
-								'Выберите аккаунт этого инстанса для просмотра карточки.',
-								'Choose an account on this instance to view the listing.',
+					)}
+					<p>
+						{categories(t).get(card.details?.category ?? '')} · {card.details?.language.toUpperCase()}
+					</p>
+					<p dir="auto">{card.details?.description}</p>
+					<p>{card.details?.tags.map((tag) => '#' + tag).join(' ')}</p>
+					{card.member ? (
+						<>
+							<p>{t('Вы состоите в этом сообществе.', 'You are a member of this community.')}</p>
+							<a onClick={() => selectLocalAccount(account)} href={'/channels/' + id.toString() + '/lobby'}>
+								{t('Открыть сообщество', 'Open community')}
+							</a>
+						</>
+					) : (
+						<>
+							{confirm && (
+								<p>
+									{t(
+										'Я ознакомился с предупреждением и подтверждаю, что могу просматривать это содержимое.',
+										'I have read the warning and confirm I can view this content.',
+									)}
+								</p>
 							)}
-						</p>
-						{accounts.map((a) => (
-							<button key={a.userId} disabled={busy} onClick={() => choose(a)}>
-								{a.userData?.username ?? a.userId}
+							<button data-action="primary" disabled={busy || !card.joinable} onClick={join}>
+								{!card.joinable
+									? t('Вход недоступен', 'Unavailable')
+									: confirm
+										? t('Подтвердить и вступить', 'Confirm and join')
+										: t('Вступить', 'Join')}
 							</button>
-						))}
-						<a href="/" target="_blank" rel="noopener noreferrer">
-							{t('Войти в новой вкладке', 'Sign in in a new tab')}
-						</a>
-						<button disabled={busy} onClick={load}>
-							{t('Обновить список', 'Refresh accounts')}
-						</button>
-					</>
-				)}
-				{error && <p role="alert">{error}</p>}
-			</section>
-		</main>
+						</>
+					)}
+					<button disabled={busy} onClick={() => setCard(undefined)}>
+						{t('К выбору аккаунта', 'Back to accounts')}
+					</button>
+				</>
+			) : (
+				<>
+					<h1>{title}</h1>
+					<AccountPicker
+						accounts={accounts}
+						busy={busy}
+						choose={choose}
+						load={load}
+						prompt={t(
+							'Выберите аккаунт этого инстанса для просмотра карточки.',
+							'Choose an account on this instance to view the listing.',
+						)}
+					/>
+				</>
+			)}
+			{error && <p role="alert">{error}</p>}
+		</ServicePage>
 	);
 }
 const root = document.getElementById('root');

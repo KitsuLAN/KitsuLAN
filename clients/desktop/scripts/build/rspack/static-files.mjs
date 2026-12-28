@@ -4,8 +4,7 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {HtmlRspackPlugin, sources} from '@rspack/core';
-
-const STATIC_CDN_ENDPOINT_PLACEHOLDER = '{{STATIC_CDN_ENDPOINT}}';
+import sharp from 'sharp';
 
 const FONT_LICENSE_FILES = [
 	{source: 'NOTICE.md', asset: 'assets/fonts-NOTICE.txt'},
@@ -27,7 +26,7 @@ const WASM_LICENSE_FILES = [
 
 function resolveStaticCdnEndpoint(staticCdnEndpoint) {
 	const value = staticCdnEndpoint?.trim().replace(/\/+$/, '');
-	return value || STATIC_CDN_ENDPOINT_PLACEHOLDER;
+	return value ? value + '/web' : '/assets/kitsulan';
 }
 
 function generateManifest(staticCdnEndpoint) {
@@ -41,36 +40,36 @@ function generateManifest(staticCdnEndpoint) {
 		display: 'standalone',
 		orientation: 'portrait-primary',
 		theme_color: '#1a181e',
-		background_color: '#2b2d31',
+		background_color: '#1a181e',
 		categories: ['social', 'communication'],
 		lang: 'en',
 		scope: '/',
 		scope_extensions: [],
 		icons: [
 			{
-				src: `${cdn}/web/android-chrome-192x192.png`,
+				src: `${cdn}/android-chrome-192x192.png`,
 				sizes: '192x192',
 				type: 'image/png',
 				purpose: 'maskable any',
 			},
 			{
-				src: `${cdn}/web/android-chrome-512x512.png`,
+				src: `${cdn}/android-chrome-512x512.png`,
 				sizes: '512x512',
 				type: 'image/png',
 				purpose: 'maskable any',
 			},
 			{
-				src: `${cdn}/web/apple-touch-icon.png`,
+				src: `${cdn}/apple-touch-icon.png`,
 				sizes: '180x180',
 				type: 'image/png',
 			},
 			{
-				src: `${cdn}/web/favicon-32x32.png`,
+				src: `${cdn}/favicon-32x32.png`,
 				sizes: '32x32',
 				type: 'image/png',
 			},
 			{
-				src: `${cdn}/web/favicon-16x16.png`,
+				src: `${cdn}/favicon-16x16.png`,
 				sizes: '16x16',
 				type: 'image/png',
 			},
@@ -86,8 +85,8 @@ function generateBrowserConfig(staticCdnEndpoint) {
 <browserconfig>
   <msapplication>
     <tile>
-      <square150x150logo src="${cdn}/web/mstile-150x150.png"/>
-      <TileColor>#4641D9</TileColor>
+      <square150x150logo src="${cdn}/mstile-150x150.png"/>
+      <TileColor>#1a181e</TileColor>
     </tile>
   </msapplication>
 </browserconfig>`;
@@ -140,12 +139,25 @@ class StaticFilesPlugin {
 				}
 				return data;
 			});
-			compilation.hooks.processAssets.tap(
+			compilation.hooks.processAssets.tapPromise(
 				{
 					name: 'StaticFilesPlugin',
 					stage: compilation.PROCESS_ASSETS_STAGE_ADDITIONAL,
 				},
-				() => {
+				async () => {
+					const logo = new URL('../../../src/media/images/kitsulan-logo-color.svg', import.meta.url);
+					const source = fs.readFileSync(logo);
+					for (const [file, size] of [
+						['favicon-16x16', 16],
+						['favicon-32x32', 32],
+						['mstile-150x150', 150],
+						['apple-touch-icon', 180],
+						['android-chrome-192x192', 192],
+						['android-chrome-512x512', 512],
+					]) {
+						const icon = await sharp(source).resize(size).png().toBuffer();
+						compilation.emitAsset(`assets/kitsulan/${file}.png`, new sources.RawSource(icon));
+					}
 					compilation.emitAsset('manifest.json', new sources.RawSource(generateManifest(this.staticCdnEndpoint)));
 					compilation.emitAsset(
 						'browserconfig.xml',
