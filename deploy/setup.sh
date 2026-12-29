@@ -101,6 +101,12 @@ fi
   add KITSULAN_HOST "$new_host" "Имя сервера: по нему край получает сертификат, клиенты входят по https://<имя>"
 [ -z "$new_ip" ] ||
   add KITSULAN_VOICE_NODE_IP "$new_ip" "Адрес голоса для клиентов (LiveKit): публичный IP или адрес в своей сети"
+if ! has KITSULAN_KND1; then
+  case "${KITSULAN_KND1:-off}" in
+    on|off) add KITSULAN_KND1 "${KITSULAN_KND1:-off}" "Собрать обработчик KND1 (on или off). Генерация включается отдельно в панели файлов" ;;
+    *) echo "KITSULAN_KND1 — on или off" >&2; exit 1 ;;
+  esac
+fi
 has KITSULAN_PRIVACY ||
   add KITSULAN_PRIVACY standard "Профиль журналов и выдачи кода настройки: development, standard, strict"
 has KITSULAN_ADMIN_ALLOW ||

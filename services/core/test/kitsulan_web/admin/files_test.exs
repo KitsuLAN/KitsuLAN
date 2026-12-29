@@ -26,6 +26,27 @@ defmodule KitsulanWeb.Admin.FakeNode do
     end)
   end
 
+  get "/v1/node/knd1" do
+    if Agent.get(:fake_node, &(&1.mode == :legacy)) do
+      send_resp(conn, 404, "")
+    else
+      reply(conn, "node:settings", fn state ->
+        %{mode: Map.get(state, :worker, "source"), automatic: Map.get(state, :automatic, false)}
+      end)
+    end
+  end
+
+  put "/v1/node/knd1" do
+    {:ok, body, conn} = read_body(conn)
+    %{"automatic" => value} = Jason.decode!(body)
+
+    reply(conn, "node:settings", fn state ->
+      true = is_boolean(value)
+      Agent.update(:fake_node, &Map.put(&1, :automatic, value))
+      %{mode: "source", automatic: value, previous: Map.get(state, :automatic, false)}
+    end)
+  end
+
   get "/v1/node/settings" do
     reply(conn, "node:settings", &settings/1)
   end
@@ -486,6 +507,46 @@ defmodule KitsulanWeb.Admin.FilesTest do
 
     assert view |> form("#files-form", %{"max_attachment_bytes" => "ноль"}) |> render_submit() =~
              "нужно число больше нуля"
+  end
+
+  test "KND1: настройка узла, журнал и независимость публичных файлов", %{conn: conn} do
+    fake_node()
+    public = Kitsulan.Instance.settings().public_files
+    {:ok, view, _} = live(conn, ~p"/admin/files")
+    render_async(view)
+    assert has_element?(view, "#node-knd1")
+
+    assert view |> form("#node-knd1", %{"automatic" => true}) |> render_submit() =~
+             "Настройка генерации KND1 сохранена."
+
+    assert Agent.get(:fake_node, & &1.automatic)
+    assert has_element?(view, "#node-knd1 input[checked]")
+    render_submit(view, "save_knd1", %{"automatic" => "true"})
+
+    assert [%{source: :panel, changes: %{"automatic_knd1" => [false, true]}}] =
+             Audit.entries(:instance, kind: "files.knd1")
+
+    render_submit(view, "save_knd1", %{"automatic" => "false"})
+    refute Agent.get(:fake_node, & &1.automatic)
+    assert Kitsulan.Instance.settings().public_files == public
+  end
+
+  test "KND1: недоступный обработчик, зеркало и старый узел", %{conn: conn} do
+    fake_node()
+
+    for {mode, worker, hint} <- [
+          {:ok, "unavailable", "KITSULAN_KND1=on"},
+          {:ok, "apply-only", "только применение"},
+          {:legacy, nil, "Обновите Kitsunebi"}
+        ] do
+      Agent.update(:fake_node, &Map.merge(&1, %{mode: mode, worker: worker}))
+      {:ok, view, _} = live(conn, ~p"/admin/files")
+      assert render_async(view) =~ hint
+      refute has_element?(view, "#node-knd1")
+      assert has_element?(view, "#node-budget")
+      render_submit(view, "save_knd1", %{"automatic" => "true"})
+      refute Agent.get(:fake_node, &Map.has_key?(&1, :automatic))
+    end
   end
 
   test "бюджет узла из панели: ГиБ → байты, пусто — по умолчанию", %{conn: conn} do

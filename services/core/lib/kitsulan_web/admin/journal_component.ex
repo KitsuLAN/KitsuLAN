@@ -177,7 +177,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
        do: :success
 
   defp kind_variant(kind)
-       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited files.node_settings),
+       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited files.node_settings files.knd1),
        do: :info
 
   defp kind_variant(_kind), do: :default

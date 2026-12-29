@@ -131,12 +131,14 @@ services:
 
   kitsunebi:
     build:
-      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#e3593be0caccf065a9857644ab978f778e8b4f61}
+      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#7e79464ca9d9d6a320baf8bbaa7e27784759c850}
       labels:
         org.opencontainers.image.version: ${KITSUNEBI_VERSION:-unknown}
         org.opencontainers.image.revision: ${KITSUNEBI_COMMIT:-unknown}
       # Версия сборки для статистики узла в панели (Р299): считает deploy/build.sh.
       args:
+        KITSUNEBI_KND1: "${KITSULAN_KND1:-off}"
+        KITSUNEBI_SDK_REVISION: "2394de7d9b0f25fd0be09dfa43de52f91299bc5a"
         KITSUNEBI_BUILD_NUMBER: ${KITSUNEBI_BUILD_NUMBER:-}
         KITSUNEBI_COMMIT: ${KITSUNEBI_COMMIT:-unknown}
         KITSUNEBI_COMMIT_TIME: ${KITSUNEBI_COMMIT_TIME:-unknown}

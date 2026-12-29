@@ -159,9 +159,16 @@ def verify(guest, channel, digest, payload, private):
 
 
 def check_configuration():
+    for mode in ("on", "off"):
+        env = dict(os.environ, KITSULAN_KND1=mode)
+        config = json.loads(sp.check_output(COMPOSE + ["config", "--format", "json"], env=env))
+        args = config["services"]["kitsunebi"]["build"]["args"]
+        assert args["KITSUNEBI_KND1"] == mode
+        assert args["KITSUNEBI_SDK_REVISION"] == versions.LIB["revision"]
     for key, value in (("KITSULAN_DB_PASSWORD", "kitsulan"),
                        ("KITSULAN_DB_APP_PASSWORD", "kitsulan_app"),
                        ("KITSULAN_PRIVACY", "unknown"),
+                       ("KITSULAN_KND1", "unknown"),
                        ("KITSULAN_RESOURCE_PROFILE", "unknown"),
                        ("KITSUNEBI_DISK_RESERVE_BYTES", "0"),
                        ("KITSULAN_ADMIN_ALLOW", "0.0.0.0/0"),

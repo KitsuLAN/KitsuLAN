@@ -85,6 +85,7 @@ def sync(write=False):
         field("clients/Cargo.lock", rf'^(name = "{crate}"\nversion = ")[^"]+', VERSION)
     field("deploy/helm/kitsulan/Chart.yaml", r'^(appVersion: ")[^"]+', VERSION)
     field("deploy/compose.yaml", r'(https://github.com/KitsuLAN/kitsunebi.git#)[a-f0-9]{40}', NODE["revision"])
+    field("deploy/compose.yaml", r'^( +KITSUNEBI_SDK_REVISION: ")[a-f0-9]{40}', LIB["revision"])
     field("clients/core/Cargo.toml", r'^(kitsunebi-core = ).+$',
           '{ git = "https://github.com/KitsuLAN/kitsunebi-core", version = "=%s", rev = "%s" }'
           % (LIB["version"], LIB["revision"]))

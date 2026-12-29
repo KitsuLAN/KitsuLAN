@@ -70,6 +70,43 @@ defmodule Kitsulan.Files.Node do
   def put_max_bytes(_actor, _bytes),
     do: {:error, Error.invalid("max_bytes", "число байтов больше нуля или пусто")}
 
+  @doc "Доступность обработчика и режим автоматической генерации для публичных релизов."
+  def knd1 do
+    case request(:get, "/v1/node/knd1", "node:settings") do
+      {:ok, %{"mode" => mode, "automatic" => enabled} = config}
+      when mode in ["source", "apply-only", "unavailable"] and is_boolean(enabled) ->
+        {:ok, config}
+
+      {:ok, _} ->
+        {:error, :unavailable}
+
+      error ->
+        error
+    end
+  end
+
+  def put_knd1(actor, enabled) when is_boolean(enabled) do
+    case request(:put, "/v1/node/knd1", "node:settings", %{automatic: enabled}) do
+      {:ok, %{"mode" => "source", "automatic" => ^enabled, "previous" => previous} = config}
+      when is_boolean(previous) ->
+        if previous != enabled do
+          Audit.instance!(actor, %{
+            kind: "files.knd1",
+            target_kind: "files_node",
+            changes: %{"automatic_knd1" => [previous, enabled]}
+          })
+        end
+
+        {:ok, config}
+
+      {:ok, _} ->
+        {:error, :unavailable}
+
+      error ->
+        error
+    end
+  end
+
   defp request(method, path, action, body \\ nil) do
     with true <- Files.url() != nil || {:error, :off},
          {:ok, base} <- Files.internal_base() do

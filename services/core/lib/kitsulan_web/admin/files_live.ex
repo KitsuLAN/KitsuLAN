@@ -40,13 +40,23 @@ defmodule KitsulanWeb.Admin.FilesLive do
 
     socket =
       socket
-      |> assign(page_title: t(:nav_files), node: :loading, health: Health.report(:files))
+      |> assign(
+        page_title: t(:nav_files),
+        node: :loading,
+        knd1: :loading,
+        health: Health.report(:files)
+      )
       |> assign_core()
 
     {:ok, if(connected?(socket), do: ask_node(socket), else: socket)}
   end
 
-  defp ask_node(socket), do: start_async(socket, :node, &Node.stats/0)
+  defp ask_node(socket) do
+    socket
+    |> assign(knd1: :loading)
+    |> start_async(:node, &Node.stats/0)
+    |> start_async(:knd1, &Node.knd1/0)
+  end
 
   defp assign_core(socket) do
     {pending, oldest} = Health.Files.releases()
@@ -171,6 +181,24 @@ defmodule KitsulanWeb.Admin.FilesLive do
     end
   end
 
+  def handle_event(
+        "save_knd1",
+        %{"automatic" => raw},
+        %{assigns: %{knd1: %{"mode" => "source"}}} = socket
+      )
+      when raw in ["true", "false"] do
+    case Node.put_knd1(actor(socket), raw == "true") do
+      {:ok, config} ->
+        {:noreply, socket |> assign(knd1: config) |> put_flash(:info, t(:knd1_saved))}
+
+      {:error, _} ->
+        {:noreply, socket |> put_flash(:error, t(:knd1_error)) |> ask_node()}
+    end
+  end
+
+  def handle_event("save_knd1", _, socket),
+    do: {:noreply, put_flash(socket, :error, t(:knd1_error))}
+
   defp budget(""), do: {:ok, nil}
   defp budget(raw), do: parse_units(raw, @gib, "max_bytes")
 
@@ -199,6 +227,14 @@ defmodule KitsulanWeb.Admin.FilesLive do
     do: :erlang.float_to_binary(bytes / unit, [:compact, decimals: 2])
 
   @impl true
+  def handle_async(:knd1, {:ok, {:ok, config}}, socket),
+    do: {:noreply, assign(socket, knd1: config)}
+
+  def handle_async(:knd1, {:ok, {:error, reason}}, socket),
+    do: {:noreply, assign(socket, knd1: reason)}
+
+  def handle_async(:knd1, {:exit, _}, socket), do: {:noreply, assign(socket, knd1: :unavailable)}
+
   def handle_async(:node, {:ok, {:ok, stats}}, socket),
     do: {:noreply, assign(socket, node: stats)}
 
@@ -308,6 +344,35 @@ defmodule KitsulanWeb.Admin.FilesLive do
             />
             <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
           </form>
+        </.section_card>
+      </div>
+
+      <div :if={@knd1 != :off} class="mt-4">
+        <.section_card id="knd1" title={t(:knd1_title)}>
+          <%= case @knd1 do %>
+            <% %{"mode" => "source"} -> %>
+              <form id="node-knd1" phx-submit="save_knd1" class="flex flex-col items-start gap-3">
+                <.form_field
+                  name="automatic"
+                  type="checkbox"
+                  label={t(:knd1_label)}
+                  value={@knd1["automatic"]}
+                  hint={t(:knd1_hint)}
+                />
+                <p :if={!@settings["public_files"]} class="text-sm text-neutral-500">{t(:knd1_public_off)}</p>
+                <.button type="submit" variant={:primary}>{t(:save)}</.button>
+              </form>
+            <% %{"mode" => "apply-only"} -> %>
+              {t(:knd1_mirror)}
+            <% %{"mode" => "unavailable"} -> %>
+              {t(:knd1_missing)}
+            <% :loading -> %>
+              {t(:node_loading)}
+            <% :outdated -> %>
+              {t(:knd1_old)}
+            <% _ -> %>
+              {t(:node_unavailable)}
+          <% end %>
         </.section_card>
       </div>
 
