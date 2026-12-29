@@ -10,6 +10,7 @@ import {
 } from '@app/features/app/components/floating/ColorPickerMath';
 import styles from '@app/features/app/components/floating/ColorPickerPopover.module.css';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
+import {DEFAULT_ACCENT_COLOR} from '@fluxer/constants/src/AppConstants';
 import {Trans} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -31,6 +32,7 @@ export const ColorPickerPopover = observer(
 		onChange,
 		onReset,
 		showAlpha = false,
+		isDefaultValue = false,
 		children,
 	}: {
 		popoutKey?: string | number;
@@ -38,14 +40,15 @@ export const ColorPickerPopover = observer(
 		onChange: (color: string) => void;
 		onReset: () => void;
 		showAlpha?: boolean;
+		isDefaultValue?: boolean;
 		children?: React.ReactNode;
 	}) => {
-		const hasCustomColor = color !== null && color !== '#4641D9';
+		const hasCustomColor = !isDefaultValue;
 		const parsedColor = useMemo(() => {
 			try {
 				return parseColor(color).toFormat('hsb');
 			} catch {
-				return parseColor('#4641D9').toFormat('hsb');
+				return parseColor(DEFAULT_ACCENT_COLOR).toFormat('hsb');
 			}
 		}, [color]);
 		const activeDragRef = useRef<{pointerId: number; target: DragTarget} | null>(null);

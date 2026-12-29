@@ -30,7 +30,7 @@ export const STAGE_FULL_DESCRIPTOR = msg({
 	comment: 'Error shown when someone tries to join a stage channel that already has as many people as it can hold.',
 });
 export const STAGE_CLIENT_UNSUPPORTED_DESCRIPTOR = msg({
-	message: "This stage can't be joined from this connection yet. Reload Fluxer and try again.",
+	message: "This stage can't be joined from this connection yet. Reload KitsuLAN and try again.",
 	comment:
 		'Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.',
 });

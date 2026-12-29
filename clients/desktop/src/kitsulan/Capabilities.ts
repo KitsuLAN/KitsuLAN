@@ -35,8 +35,11 @@ export const KitsulanCapabilities = {
 	themeSharing: true,
 	/** Личные заметки — отдельный канал с id владельца. */
 	personalNotes: true,
-	/** Предложения скачать приложение: у Fluxer — его собственные, наши — с оболочкой Tauri (Ш5.5). */
-	appDownloads: false,
+	/** Ссылки на сборки появятся после публикации клиента Tauri. */
+	desktopDownloadUrl: null as string | null,
+	get appDownloads() {
+		return this.desktopDownloadUrl !== null;
+	},
 	/** Аватар и баннер профиля — картинки в Kitsunebi (`kitsulan:instance`, Р22, 30.11). */
 	profileImages: true,
 	/** Цвет и местное время в основном профиле (Р390). */

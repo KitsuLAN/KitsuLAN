@@ -16,8 +16,8 @@ msgstr ""
 
 #. Problem shown in the quick CSS editor on var() of a CSS variable that does not exist. {name} is the variable name without its leading dashes.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "--{name} isn't a Fluxer variable and isn't set anywhere in your CSS."
-msgstr "--{name} isn't a Fluxer variable and isn't set anywhere in your CSS."
+msgid "--{name} isn't a KitsuLAN variable and isn't set anywhere in your CSS."
+msgstr "--{name} isn't a KitsuLAN variable and isn't set anywhere in your CSS."
 
 #. Description text in the messages tab.
 #: src/features/user/components/modals/tabs/appearance_tab/MessagesTab.tsx
@@ -1510,8 +1510,8 @@ msgstr "{displayName} sent you a friend request"
 
 #. Instance selector error shown when the instance speaks a protocol generation this client does not know. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "{domain} runs a newer version of Fluxer than this app. Update Fluxer, then try again."
-msgstr "{domain} runs a newer version of Fluxer than this app. Update Fluxer, then try again."
+msgid "{domain} runs a newer version of KitsuLAN than this app. Update KitsuLAN, then try again."
+msgstr "{domain} runs a newer version of KitsuLAN than this app. Update KitsuLAN, then try again."
 
 #. Profile timezone difference text. duration is a localized hours/minutes phrase for how far ahead the target user's local time is.
 #: src/features/user/components/popouts/UserProfileShared.tsx
@@ -6695,8 +6695,8 @@ msgstr "Change emoji"
 
 #. Completion in the quick CSS editor that inserts a :root rule, where theme variables are set.
 #: src/features/theme_settings/editor/CssCompletions.ts
-msgid "Change Fluxer variables"
-msgstr "Change Fluxer variables"
+msgid "Change KitsuLAN variables"
+msgstr "Change KitsuLAN variables"
 
 #. Generic action label that opens the friend-nickname edit flow.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
@@ -9747,13 +9747,13 @@ msgstr "Couldn't connect to {names}"
 
 #. Instance selector error shown when no Fluxer instance answered at the address. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
-msgstr "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
+msgid "Couldn't connect to a KitsuLAN instance at {domain}. Check the address and that the instance is online."
+msgstr "Couldn't connect to a KitsuLAN instance at {domain}. Check the address and that the instance is online."
 
 #. Instance selector error shown when no Fluxer instance answered at an IP address or a name that only works on a local network, where the instance often uses a certificate it signed itself. The certificate comes over plain HTTP, so the fingerprint check guards against a swapped file. Domain and certificate URL are interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
-msgstr "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
+msgid "Couldn't connect to a KitsuLAN instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
+msgstr "Couldn't connect to a KitsuLAN instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
 
 #. Toast shown when joining a voice channel fails because the connection timed out or the transport dropped.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -12014,8 +12014,8 @@ msgstr "Disable built-ins"
 
 #. Confirmation modal title shown before dismissing the desktop-notification nagbar.
 #: src/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar.tsx
-msgid "Disable desktop notifications?"
-msgstr "Disable desktop notifications?"
+msgid "Disable notifications on this device?"
+msgstr "Disable notifications on this device?"
 
 #: src/features/expressions/components/FavoritesWelcomeSection.tsx
 msgid "Disable favorites"
@@ -13407,8 +13407,8 @@ msgstr "Enable desktop notifications"
 
 #. Nagbar body shown in desktop/web contexts when notification permission is not yet enabled.
 #: src/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar.tsx
-msgid "Enable desktop notifications to stay updated on new messages."
-msgstr "Enable desktop notifications to stay updated on new messages."
+msgid "Enable notifications on this device to stay updated on new messages."
+msgstr "Enable notifications on this device to stay updated on new messages."
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -14975,43 +14975,43 @@ msgstr "Fluxer adds a random number to each username, like alex#4821, so many pe
 
 #. Problem shown in the quick CSS editor on a web address that the app is not allowed to load. Assets are files uploaded under "Assets".
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer blocked loading {url}. Upload it as an asset."
-msgstr "Fluxer blocked loading {url}. Upload it as an asset."
+msgid "KitsuLAN blocked loading {url}. Upload it as an asset."
+msgstr "KitsuLAN blocked loading {url}. Upload it as an asset."
 
 #. Problem shown in the quick CSS editor on an image address on a site the person has not trusted. Assets are files uploaded under "Assets". Trusting a site lets quick CSS and themes load images from it.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer blocked loading {url}. Upload the file as an asset, or trust the site it's on."
-msgstr "Fluxer blocked loading {url}. Upload the file as an asset, or trust the site it's on."
+msgid "KitsuLAN blocked loading {url}. Upload the file as an asset, or trust the site it's on."
+msgstr "KitsuLAN blocked loading {url}. Upload the file as an asset, or trust the site it's on."
 
 #. Problem shown in the quick CSS editor on a reference to an uploaded theme asset that does not exist.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer can't find the asset \"{name}\"."
-msgstr "Fluxer can't find the asset \"{name}\"."
+msgid "KitsuLAN can't find the asset \"{name}\"."
+msgstr "KitsuLAN can't find the asset \"{name}\"."
 
 #. Problem shown in the quick CSS editor on a reference to a file on the computer that Fluxer cannot read.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer can't find the file \"{path}\"."
-msgstr "Fluxer can't find the file \"{path}\"."
+msgid "KitsuLAN can't find the file \"{path}\"."
+msgstr "KitsuLAN can't find the file \"{path}\"."
 
 #. Shown for a watched theme folder in Settings > Themes when the folder was moved, deleted or disconnected.
 #: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't find this folder. It will load the themes again when the folder is back."
-msgstr "Fluxer can't find this folder. It will load the themes again when the folder is back."
+msgid "KitsuLAN can't find this folder. It will load the themes again when the folder is back."
+msgstr "KitsuLAN can't find this folder. It will load the themes again when the folder is back."
 
 #. Shown for a watched theme folder in Settings > Themes when the desktop app no longer has permission to read it.
 #: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't open this folder. Import it again to keep watching it."
-msgstr "Fluxer can't open this folder. Import it again to keep watching it."
+msgid "KitsuLAN can't open this folder. Import it again to keep watching it."
+msgstr "KitsuLAN can't open this folder. Import it again to keep watching it."
 
 #. Error toast in "Your themes" when the chosen theme folder cannot be opened.
 #: src/features/theme_settings/components/YourThemesSection.tsx
-msgid "Fluxer can't read this folder."
-msgstr "Fluxer can't read this folder."
+msgid "KitsuLAN can't read this folder."
+msgstr "KitsuLAN can't read this folder."
 
 #. Problem shown at the top of the quick CSS editor when the whole sheet was left out.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "Fluxer couldn't apply this CSS. Check it for a broken comment, string or bracket."
-msgstr "Fluxer couldn't apply this CSS. Check it for a broken comment, string or bracket."
+msgid "KitsuLAN couldn't apply this CSS. Check it for a broken comment, string or bracket."
+msgstr "KitsuLAN couldn't apply this CSS. Check it for a broken comment, string or bracket."
 
 #. Alert when the SMTP check fails and the mail server sent no reply. host is the mail server address.
 #: src/features/app/components/setup/SetupEmailSteps.tsx
@@ -15025,23 +15025,23 @@ msgstr "Fluxer couldn't connect to {host}. The server said: \"{error}\""
 
 #. Status shown in the desktop app when it stopped checking the browser sign-in because the instance could not be reached. instanceName is the server name, such as Fluxer. "Try again" is the label of the button below and must match its translation.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "Fluxer couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
-msgstr "Fluxer couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
+msgid "KitsuLAN couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
+msgstr "KitsuLAN couldn't connect to {instanceName} to check whether your browser approved this sign-in. Check your connection, then select \"Try again\"."
 
 #. Error shown in the desktop app when a passkey prompt starts but no security key is connected to the computer.
 #: src/features/auth/utils/PasskeyErrorMessages.ts
-msgid "Fluxer couldn't find a security key on this computer. Connect your security key and try again, or open Fluxer in your web browser and use your passkey there."
-msgstr "Fluxer couldn't find a security key on this computer. Connect your security key and try again, or open Fluxer in your web browser and use your passkey there."
+msgid "KitsuLAN couldn't find a security key on this computer. Connect your security key and try again, or open KitsuLAN in your web browser and use your passkey there."
+msgstr "KitsuLAN couldn't find a security key on this computer. Connect your security key and try again, or open KitsuLAN in your web browser and use your passkey there."
 
 #. Status shown when browser sign-in status polling gives up after repeated failures.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "Fluxer stopped checking whether the browser approved this sign-in. It didn't lose your code."
-msgstr "Fluxer stopped checking whether the browser approved this sign-in. It didn't lose your code."
+msgid "KitsuLAN stopped checking whether the browser approved this sign-in. It didn't lose your code."
+msgstr "KitsuLAN stopped checking whether the browser approved this sign-in. It didn't lose your code."
 
 #. Shown in the modal that applies a shared theme when the theme points at files the app will not load.
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
-msgid "Fluxer won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
-msgstr "Fluxer won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
+msgid "KitsuLAN won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
+msgstr "KitsuLAN won't load {count, plural, one {# file} other {# files}} that this theme links to on other sites."
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AccessibilitySections.ts
@@ -16852,8 +16852,8 @@ msgstr "If someone told you to paste something here, it is a scam that can hand 
 
 #. Hint in the desktop app while it waits for the browser, for people with more than one Fluxer app installed. "Signing in on another device?" is the label of the button below and must match its translation.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
-msgid "If the link opens a different Fluxer app, select \"Signing in on another device?\" and type the code in your browser instead."
-msgstr "If the link opens a different Fluxer app, select \"Signing in on another device?\" and type the code in your browser instead."
+msgid "If the link opens a different KitsuLAN app, select \"Signing in on another device?\" and type the code in your browser instead."
+msgstr "If the link opens a different KitsuLAN app, select \"Signing in on another device?\" and type the code in your browser instead."
 
 #. Helper text under the Explain the problem field on the details step of the DSA report form.
 #: src/features/moderation/components/report/ReportStepDetails.tsx
@@ -16862,8 +16862,8 @@ msgstr "If you believe it is illegal, say which law and why."
 
 #. Confirmation modal body shown before dismissing the desktop-notification nagbar. {notificationSettingsPath} is the localized settings path.
 #: src/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar.tsx
-msgid "If you dismiss this, you can always enable desktop notifications later under {notificationSettingsPath}."
-msgstr "If you dismiss this, you can always enable desktop notifications later under {notificationSettingsPath}."
+msgid "If you dismiss this, you can always enable notifications on this device later under {notificationSettingsPath}."
+msgstr "If you dismiss this, you can always enable notifications on this device later under {notificationSettingsPath}."
 
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 msgid "If you forget your password, a recovery kit is the only way back into your account."
@@ -20641,8 +20641,8 @@ msgstr "Move all devices to…"
 
 #. Button in the quick CSS editor window that moves the editor back into a panel inside the app.
 #: src/features/theme_settings/components/QuickCssWorkspace.tsx
-msgid "Move back into Fluxer"
-msgstr "Move back into Fluxer"
+msgid "Move back into KitsuLAN"
+msgstr "Move back into KitsuLAN"
 
 #. Label in the keybinds tab.
 #: src/features/user/components/modals/tabs/keybinds_tab/AssignableActionOptions.ts
@@ -22759,8 +22759,8 @@ msgstr "Only the selected ones"
 
 #. Warning in Settings > Themes and in the modal that applies a shared theme. Trusting a site lets quick CSS and themes load images from it, and CSS can make the browser load different images depending on what the app shows.
 #: src/features/theme_settings/utils/ThemeSettingsMessageDescriptors.ts
-msgid "Only trust sites you know. A site you trust can see your IP address, when you have Fluxer open and some of what's on your screen."
-msgstr "Only trust sites you know. A site you trust can see your IP address, when you have Fluxer open and some of what's on your screen."
+msgid "Only trust sites you know. A site you trust can see your IP address, when you have KitsuLAN open and some of what's on your screen."
+msgstr "Only trust sites you know. A site you trust can see your IP address, when you have KitsuLAN open and some of what's on your screen."
 
 #: src/features/channel/components/UserMessage.tsx
 msgid "Only you can see this message. <0>Dismiss</0>"
@@ -28731,8 +28731,8 @@ msgstr "Set on messages that can show the bar of message actions."
 
 #. Describes a CSS attribute in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/editor/AppSelectors.ts
-msgid "Set on messages that Fluxer sends, such as when someone joins."
-msgstr "Set on messages that Fluxer sends, such as when someone joins."
+msgid "Set on messages that KitsuLAN sends, such as when someone joins."
+msgstr "Set on messages that KitsuLAN sends, such as when someone joins."
 
 #. Describes a CSS attribute in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/editor/AppSelectors.ts
@@ -32629,8 +32629,8 @@ msgstr "There was an error loading the webhooks. Try again."
 
 #. Shown above the list of CSS attributes in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/components/QuickCssReference.tsx
-msgid "These attributes don't change between Fluxer updates."
-msgstr "These attributes don't change between Fluxer updates."
+msgid "These attributes don't change between KitsuLAN updates."
+msgstr "These attributes don't change between KitsuLAN updates."
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
@@ -32656,8 +32656,8 @@ msgstr "They're not accepting friend requests right now."
 
 #. Error in the import-template form when the desktop app loaded the template from the third-party platform named by {theOtherPlatform} but its contents were not in the expected shape.
 #: src/features/guild/components/modals/add_guild_modal/shared.ts
-msgid "This {theOtherPlatform} template couldn't be read. It may use a format Fluxer doesn't support yet."
-msgstr "This {theOtherPlatform} template couldn't be read. It may use a format Fluxer doesn't support yet."
+msgid "This {theOtherPlatform} template couldn't be read. It may use a format KitsuLAN doesn't support yet."
+msgstr "This {theOtherPlatform} template couldn't be read. It may use a format KitsuLAN doesn't support yet."
 
 #. Section title in Settings > Themes on the desktop app, for choosing whether the current account uses the theme shared by every account.
 #: src/features/user/components/settings_utils/section_registry/ThemesSections.ts
@@ -32733,8 +32733,8 @@ msgstr "This browser can't crop animated {avifFormatLabel} files. Upload a GIF o
 
 #. Notice shown when the browser refuses to store app data and the app keeps it in memory for this tab.
 #: src/features/platform/hooks/useAppStorageDegradedNotice.ts
-msgid "This browser can't save Fluxer's data. You'll need to sign in again after you close it."
-msgstr "This browser can't save Fluxer's data. You'll need to sign in again after you close it."
+msgid "This browser can't save KitsuLAN's data. You'll need to sign in again after you close it."
+msgstr "This browser can't save KitsuLAN's data. You'll need to sign in again after you close it."
 
 #. Console warning line explaining that the browser console is meant for developers.
 #: src/features/devtools/utils/SelfXssNotice.ts
@@ -32847,8 +32847,8 @@ msgstr "This channel no longer exists. It may have already been deleted."
 
 #. Problem shown in the quick CSS editor on a generated class name. [data-flx] is CSS code and stays in English.
 #: src/features/theme_settings/editor/CssLint.ts
-msgid "This class name changes with every Fluxer update. Use a [data-flx] selector."
-msgstr "This class name changes with every Fluxer update. Use a [data-flx] selector."
+msgid "This class name changes with every KitsuLAN update. Use a [data-flx] selector."
+msgstr "This class name changes with every KitsuLAN update. Use a [data-flx] selector."
 
 #. Problem shown in the quick CSS editor on a closing curly brace that closes nothing.
 #: src/features/theme_settings/editor/CssLint.ts
@@ -33475,8 +33475,8 @@ msgstr "This stage already has as many speakers as it can have. Move someone to 
 
 #. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
 #: src/features/voice/engine/media_engine_facade/shared.ts
-msgid "This stage can't be joined from this connection yet. Reload Fluxer and try again."
-msgstr "This stage can't be joined from this connection yet. Reload Fluxer and try again."
+msgid "This stage can't be joined from this connection yet. Reload KitsuLAN and try again."
+msgstr "This stage can't be joined from this connection yet. Reload KitsuLAN and try again."
 
 #. Shown in a stage channel when no stage is live. A stage is a live event where a few speakers talk.
 #: src/features/voice/utils/StageMessageDescriptors.ts

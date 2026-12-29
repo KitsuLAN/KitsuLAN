@@ -5,7 +5,7 @@ import {Nagbar} from '@app/features/app/components/layout/Nagbar';
 import {NagbarButton} from '@app/features/app/components/layout/NagbarButton';
 import {NagbarContent} from '@app/features/app/components/layout/NagbarContent';
 import {NAGBAR_TONES, NagbarToneKind} from '@app/features/app/components/layout/NagbarTones';
-import {DESKTOP_DOWNLOAD_URL} from '@app/features/app/config/I18nDisplayConstants';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {DOWNLOAD_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as NagbarCommands from '@app/features/ui/commands/NagbarCommands';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
@@ -20,8 +20,10 @@ const DESKTOP_APP_DOWNLOAD_MESSAGE_DESCRIPTOR = msg({
 });
 export const DesktopDownloadNagbar = observer(({isMobile}: {isMobile: boolean}) => {
 	const {i18n} = useLingui();
+	const url = KitsulanCapabilities.desktopDownloadUrl;
+	if (!url) return null;
 	const handleDownload = () => {
-		openExternalUrl(DESKTOP_DOWNLOAD_URL);
+		openExternalUrl(url);
 	};
 	const handleDismiss = () => {
 		NagbarCommands.dismissNagbar('desktopDownloadDismissed');

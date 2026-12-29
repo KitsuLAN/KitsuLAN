@@ -311,6 +311,7 @@ export const ColorPickerField: React.FC<ColorPickerFieldProps> = observer((props
 									<ColorPickerPopover
 										color={numberToHex(effectiveValue)}
 										onChange={handleColorChange}
+										isDefaultValue={isShowingDefault}
 										onReset={handleReset}
 										data-flx="ui.form.color-picker-field.color-picker-popover.color-change"
 									/>

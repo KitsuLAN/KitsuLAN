@@ -55,13 +55,13 @@ defmodule KitsulanWeb.Admin.SessionHTML do
 
   defp card(assigns) do
     ~H"""
-    <main class="flex min-h-[100dvh] items-center justify-center p-4">
-      <div class="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-8">
+    <main class="flex h-[100dvh] flex-col overflow-y-auto p-4">
+      <div class="m-auto w-full max-w-sm rounded-xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
         <div class="flex flex-col items-center gap-6">
           <div class="flex flex-col items-center gap-2 text-center">
-            <span class="text-sm text-neutral-500">{t(:title)}</span>
+            <span class="text-xl font-bold tracking-tight text-kitsu">KitsuLAN</span>
             <h1 class="text-xl text-neutral-900 tracking-tight">{@title}</h1>
-            <p class="text-sm text-neutral-500">{@intro}</p>
+            <p class="text-sm text-neutral-600">{@intro}</p>
           </div>
           <div
             :if={@error}
@@ -92,7 +92,7 @@ defmodule KitsulanWeb.Admin.SessionHTML do
         name={@name}
         value={@value}
         required
-        class="rounded-lg border border-neutral-300 px-3 py-2 text-base text-neutral-900 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-300"
+        class="rounded-lg border border-neutral-300 px-3 py-2 text-base text-neutral-900 focus:border-kitsu focus:outline-none focus:ring-2 focus:ring-kitsu/25"
         {@rest}
       />
     </label>

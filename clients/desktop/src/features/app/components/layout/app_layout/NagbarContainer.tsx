@@ -13,7 +13,6 @@ import {EmailVerificationNagbar} from '@app/features/app/components/layout/app_l
 import {GuildMembershipCtaNagbar} from '@app/features/app/components/layout/app_layout/nagbars/GuildMembershipCtaNagbar';
 import {ClientUpdateNagbar} from '@app/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar';
 import {InstanceNoticeNagbar} from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeNagbar';
-import {MobileAppNagbar} from '@app/features/app/components/layout/app_layout/nagbars/MobileAppNagbar';
 import {ScheduledMaintenanceNagbar} from '@app/features/app/components/layout/app_layout/nagbars/ScheduledMaintenanceNagbar';
 import {StreamerModeNagbar} from '@app/features/app/components/layout/app_layout/nagbars/StreamerModeNagbar';
 import {TermsAcceptanceNagbar} from '@app/features/app/components/layout/app_layout/nagbars/TermsAcceptanceNagbar';
@@ -53,7 +52,6 @@ const NAGBARS: Record<NagbarType, NagbarEntry> = {
 	[NagbarType.ACCOUNT_LIMITED]: {Component: AccountLimitedNagbar},
 	[NagbarType.DESKTOP_NOTIFICATION]: {Component: DesktopNotificationNagbar},
 	[NagbarType.DESKTOP_DOWNLOAD]: {Component: DesktopDownloadNagbar},
-	[NagbarType.MOBILE_APP]: {Component: MobileAppNagbar},
 	[NagbarType.GUILD_MEMBERSHIP_CTA]: {Component: GuildMembershipCtaNagbar},
 	[NagbarType.VOICE_SESSION_RESTORE]: {Component: VoiceSessionRestoreNagbar},
 	[NagbarType.SOFTWARE_ENCODER]: {Component: SoftwareEncoderNagbar},

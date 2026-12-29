@@ -2,7 +2,7 @@
 
 import {GuildListActionButton} from '@app/features/app/components/layout/sidebar_nav/GuildListActionButton';
 import styles from '@app/features/app/components/layout/sidebar_nav/GuildListActionButton.module.css';
-import {DESKTOP_DOWNLOAD_URL} from '@app/features/app/config/I18nDisplayConstants';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import HiddenGuildListButtons from '@app/features/guild/state/HiddenGuildListButtons';
 import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
 import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
@@ -20,11 +20,13 @@ const DOWNLOAD_DESCRIPTOR = msg({
 });
 export const DownloadButton = observer(() => {
 	const {i18n} = useLingui();
+	const url = KitsulanCapabilities.desktopDownloadUrl;
+	if (!url) return null;
 	if (HiddenGuildListButtons.downloadButtonHidden) {
 		return null;
 	}
 	const handleDownload = () => {
-		openExternalUrlWithWarning(DESKTOP_DOWNLOAD_URL);
+		openExternalUrlWithWarning(url);
 	};
 	const handleContextMenu = (e: React.MouseEvent) => {
 		e.preventDefault();

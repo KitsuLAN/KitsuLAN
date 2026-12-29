@@ -30,7 +30,7 @@ const DEVICE_NOTIFICATIONS_UNSUPPORTED_DESCRIPTOR = msg({
 	comment: 'Modal body shown when the current device/browser cannot show notifications.',
 });
 const DISABLE_DESKTOP_NOTIFICATIONS_DESCRIPTOR = msg({
-	message: 'Disable desktop notifications?',
+	message: 'Disable notifications on this device?',
 	comment: 'Confirmation modal title shown before dismissing the desktop-notification nagbar.',
 });
 const ENABLE_NOTIFICATIONS_MENTIONS_REMINDER_DESCRIPTOR = msg({
@@ -38,7 +38,7 @@ const ENABLE_NOTIFICATIONS_MENTIONS_REMINDER_DESCRIPTOR = msg({
 	comment: 'Confirmation modal body explaining why notifications are useful before dismissing the nagbar.',
 });
 const ENABLE_DESKTOP_NOTIFICATIONS_LATER_DESCRIPTOR = msg({
-	message: 'If you dismiss this, you can always enable desktop notifications later under {notificationSettingsPath}.',
+	message: 'If you dismiss this, you can always enable notifications on this device later under {notificationSettingsPath}.',
 	comment:
 		'Confirmation modal body shown before dismissing the desktop-notification nagbar. {notificationSettingsPath} is the localized settings path.',
 });
@@ -51,7 +51,7 @@ const ENABLE_PUSH_NOTIFICATIONS_MESSAGE_DESCRIPTOR = msg({
 	comment: 'Nagbar body shown in mobile/PWA contexts. {productName} is the app name.',
 });
 const ENABLE_DESKTOP_NOTIFICATIONS_MESSAGE_DESCRIPTOR = msg({
-	message: 'Enable desktop notifications to stay updated on new messages.',
+	message: 'Enable notifications on this device to stay updated on new messages.',
 	comment: 'Nagbar body shown in desktop/web contexts when notification permission is not yet enabled.',
 });
 export const DesktopNotificationNagbar = observer(({isMobile}: {isMobile: boolean}) => {

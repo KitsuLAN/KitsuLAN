@@ -44,7 +44,7 @@ defmodule KitsulanWeb.Admin.Layouts do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Phoenix.Controller.get_csrf_token()} />
         <meta name="robots" content="noindex" />
-        <title>{if @page_title, do: "#{@page_title} · #{t(:title)}", else: t(:title)}</title>
+        <title>{if @page_title, do: "#{@page_title} · #{t(:title)}", else: t(:title)} · KitsuLAN</title>
         <link rel="stylesheet" href="/admin/assets/app.css" />
         <script defer src="/admin/assets/phoenix.min.js">
         </script>
@@ -82,6 +82,7 @@ defmodule KitsulanWeb.Admin.Layouts do
       >
         <div class="flex items-center justify-between gap-3 border-b border-neutral-800 px-5 py-4 lg:px-6 lg:py-6">
           <a href="/admin" class="rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            <span class="block font-bold text-kitsu-light">KitsuLAN</span>
             <span class="font-semibold text-base">{t(:title)}</span>
           </a>
           <button

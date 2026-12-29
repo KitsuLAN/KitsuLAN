@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Config from '@app/features/app/config/Config';
 import {PRODUCT_NAME} from '@app/features/app/config/ProductConstants';
 import {formatAssetUploadExtensions, formatKnownAnimatedAssetExtensions} from '@fluxer/constants/src/AssetFormatPolicy';
 import {THE_OTHER_PLATFORM} from '@fluxer/constants/src/ExternalPlatformConstants';
@@ -8,15 +7,11 @@ import {THE_OTHER_PLATFORM} from '@fluxer/constants/src/ExternalPlatformConstant
 export {PRODUCT_NAME};
 export const PRODUCT_LABS_COMMUNITY_NAME = `${PRODUCT_NAME} Labs`;
 export const OPERATOR_PASS_NAME = 'Operator Pass';
-export const DESKTOP_ENTRY_NAME = 'Fluxer';
-export const CANARY_DESKTOP_ENTRY_NAME = 'Fluxer Canary';
+export const DESKTOP_ENTRY_NAME = PRODUCT_NAME;
+export const CANARY_DESKTOP_ENTRY_NAME = PRODUCT_NAME;
 export const BLUESKY_PROVIDER_NAME = 'Bluesky';
 export const APP_STORE_NAME = 'App Store';
 export const GOOGLE_PLAY_NAME = 'Google Play';
-export const SUPPORT_EMAIL = 'support@fluxer.com';
-export const SUPPORT_EMAIL_MAILTO = `mailto:${SUPPORT_EMAIL}`;
-export const I18N_WEBLATE_DOMAIN = 'weblate.fluxer.tools';
-export const I18N_WEBLATE_URL = `https://${I18N_WEBLATE_DOMAIN}`;
 export const EXAMPLE_DOMAIN = 'example.com';
 export const EXAMPLE_URL = `https://${EXAMPLE_DOMAIN}`;
 export const EXAMPLE_PERSONAL_EMAIL = 'marty@example.com';
@@ -27,18 +22,9 @@ export const EXAMPLE_FLUXER_TAG = 'Marty_McFly';
 export const EXAMPLE_CUSTOM_URL_SLUG = 'your-custom-url';
 export const EXAMPLE_CHANNEL_NAME = 'new-channel';
 export const EXAMPLE_GENERAL_CHANNEL_NAME = 'general';
-export const LINK_PREVIEW_EXAMPLE_URL = 'https://fluxer.com';
+export const LINK_PREVIEW_EXAMPLE_URL = EXAMPLE_URL;
 export const EXAMPLE_GIF_URLS = `${EXAMPLE_URL}/gif1.gif\n${EXAMPLE_URL}/gif2.gif`;
 export const THE_OTHER_PLATFORM_TEMPLATE_EXAMPLE_URL = `https://${THE_OTHER_PLATFORM.toLowerCase()}.new/abcd1234`;
-const DESKTOP_DOWNLOAD_URLS: Record<string, string> = {
-	stable: 'https://fluxer.com/download',
-	canary: 'https://canary.fluxer.com/download',
-	development: 'http://localhost:8088/download',
-};
-
-export const DESKTOP_DOWNLOAD_URL = DESKTOP_DOWNLOAD_URLS[Config.RELEASE_CHANNEL] ?? DESKTOP_DOWNLOAD_URLS.stable;
-export const APP_STORE_URL = 'https://apps.apple.com/app/id6761338365';
-export const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.fluxer';
 export const YOUTUBE_PROVIDER_NAME = 'YouTube';
 export const EVERYONE_MENTION = '@everyone';
 export const HERE_MENTION = '@here';

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Routes} from '@app/app/Routes';
 import {VOICE_CHANNEL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Platform} from '@app/features/platform/types/Platform';
@@ -154,7 +155,7 @@ export const appearanceIndex: Array<SearchableSettingDescriptor> = [
 		description: DOWNLOAD_BUTTON_IN_THE_SIDEBAR_DESCRIPTOR,
 		audience: 'advanced',
 		tags: ['appearance'],
-		isVisible: () => !Platform.isElectron && !Platform.isPWA,
+		isVisible: () => KitsulanCapabilities.appDownloads && !Platform.isElectron && !Platform.isPWA,
 	},
 	{
 		id: 'appearance-voice-channel-join-behavior',

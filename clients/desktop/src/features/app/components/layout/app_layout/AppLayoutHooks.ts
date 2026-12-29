@@ -120,11 +120,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 	// KitsuLAN: загрузка приложений — своими ссылками с оболочкой Tauri (Ш5.5).
 	const canShowDesktopDownload =
 		KitsulanCapabilities.appDownloads && isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
-	const canShowMobileApp = (() => {
-		if (!KitsulanCapabilities.appDownloads) return false;
-		if (hasBrokenElectronNativeContext) return false;
-		return syncedDismissalsLoaded && !nagbarState.mobileAppDismissed;
-	})();
 	const canShowGuildMembershipCta = (() => {
 		if (!user) return false;
 		if (isSelfHosted) return false;
@@ -227,7 +222,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowAccountLimited,
 		canShowDesktopNotification,
 		canShowDesktopDownload,
-		canShowMobileApp,
 		canShowGuildMembershipCta,
 		canShowVoiceSessionRestore,
 		needsTermsAcceptance,
@@ -310,12 +304,6 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.GUILD_MEMBERSHIP_CTA,
 				priority: 6,
 				visible: conditions.canShowGuildMembershipCta,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.MOBILE_APP,
-				priority: 7.5,
-				visible: conditions.canShowMobileApp,
 				dismissible: true,
 			},
 			{

@@ -154,7 +154,7 @@ defmodule KitsulanWeb.Admin.Components do
   end
 
   defp button_class(:primary),
-    do: "bg-neutral-900 text-white hover:bg-neutral-800 focus-visible:ring-neutral-900"
+    do: "bg-kitsu text-white hover:bg-kitsu-hover focus-visible:ring-kitsu"
 
   defp button_class(:danger),
     do: "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600"

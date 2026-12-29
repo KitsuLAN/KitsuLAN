@@ -25,7 +25,7 @@ const PASSKEY_ALREADY_REGISTERED_DESCRIPTOR = msg({
 });
 const PASSKEY_NO_AUTHENTICATOR_DESCRIPTOR = msg({
 	message:
-		"Fluxer couldn't find a security key on this computer. Connect your security key and try again, or open Fluxer in your web browser and use your passkey there.",
+		"KitsuLAN couldn't find a security key on this computer. Connect your security key and try again, or open KitsuLAN in your web browser and use your passkey there.",
 	comment:
 		'Error shown in the desktop app when a passkey prompt starts but no security key is connected to the computer.',
 });
@@ -49,7 +49,7 @@ const PASSKEY_FAILED_DESCRIPTOR = msg({
 	message:
 		"Your passkey or security key couldn't finish the request. Try again, and if it keeps failing, contact support with this error: {detail}",
 	comment:
-		'Error shown when a passkey or security key prompt fails for a reason Fluxer has no specific message for. {detail} is a technical error code such as UnknownError or com.apple.AuthenticationServices.AuthorizationError 1004. Keep {detail} unchanged.',
+		'Error shown when a passkey or security key prompt fails for a reason KitsuLAN has no specific message for. {detail} is a technical error code such as UnknownError or com.apple.AuthenticationServices.AuthorizationError 1004. Keep {detail} unchanged.',
 });
 
 export const NATIVE_PASSKEY_ERROR_NAME = 'NativePasskeyError';

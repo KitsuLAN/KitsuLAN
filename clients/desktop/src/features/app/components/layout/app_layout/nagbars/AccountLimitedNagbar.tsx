@@ -7,7 +7,7 @@ import {NAGBAR_TONES, NagbarToneKind} from '@app/features/app/components/layout/
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {openMessagingPausedHelpModal} from '@app/features/user/components/modals/MessagingPausedHelpModal';
 import {ACCOUNT_LIMITED_NOTICE_DESCRIPTOR} from '@app/features/user/utils/AccountLimitUtils';
-import {TEXT_DID_NOT_GO_THROUGH_DESCRIPTOR} from '@app/features/user/utils/MessagingPausedHelpEmail';
+import {TEXT_DID_NOT_GO_THROUGH_DESCRIPTOR} from '@app/features/user/utils/MessagingPausedHelp';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import * as AccessibilityCommands from '@app/features/accessibility/commands/AccessibilityCommands';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import HiddenGuildListButtons from '@app/features/guild/state/HiddenGuildListButtons';
@@ -111,6 +112,7 @@ export const HelpCenterButtonControl = observer(() => {
 
 export const DownloadButtonControl = observer(() => {
 	const {i18n} = useLingui();
+	if (!KitsulanCapabilities.appDownloads) return null;
 	return (
 		<Switch
 			ariaLabel={i18n._(SHOW_DOWNLOAD_BUTTON_DESCRIPTOR)}

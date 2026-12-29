@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {SettingsTabSection} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
-import {DESKTOP_DOWNLOAD_URL} from '@app/features/app/config/I18nDisplayConstants';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {
 	INSTANCE_WITHOUT_HTTPS_DESCRIPTOR,
@@ -18,15 +16,12 @@ import MacPermissions from '@app/features/permissions/system/state/MacPermission
 import NativePermission from '@app/features/permissions/system/state/NativePermission';
 import {isInsecureBrowserContext} from '@app/features/platform/utils/SecureContext';
 import {Button} from '@app/features/ui/button/Button';
-import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
-import {modal} from '@app/features/ui/commands/ModalCommands';
 import {parseNumericInput} from '@app/features/ui/components/form/ComboboxNumericInput';
 import type {ComboboxOption} from '@app/features/ui/components/form/FormCombobox';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {RESET_SLIDER_TO_DEFAULT_VALUE_DESCRIPTOR, Slider} from '@app/features/ui/components/Slider';
 import {canResetSliderValue, SliderResetIconButton} from '@app/features/ui/components/slider/SliderResetIconButton';
 import {RadioGroup, type RadioOption} from '@app/features/ui/radio_group/RadioGroup';
-import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import {formatRoundedPercentage} from '@app/features/ui/utils/PercentageFormatting';
 import {WarningAlert} from '@app/features/ui/warning_alert/WarningAlert';
 import {CompactComboboxRow} from '@app/features/user/components/modals/tabs/components/CompactComboboxRow';
@@ -108,18 +103,6 @@ const CUSTOM_DESCRIPTOR = msg({
 const CUSTOM_PROFILE_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Adjust noise suppression, echo cancellation, and gain yourself.',
 	comment: 'Description for the custom profile option in the voice tab.',
-});
-const PUSH_TO_TALK_LIMITED_DESCRIPTOR = msg({
-	message: 'Push-to-talk (limited)',
-	comment: 'Short label in the voice tab. Keep it concise.',
-});
-const DOWNLOAD_DESKTOP_APP_DESCRIPTOR = msg({
-	message: 'Download desktop app',
-	comment: 'Button or menu action label in the voice tab. Keep it concise.',
-});
-const I_UNDERSTAND_DESCRIPTOR = msg({
-	message: 'I understand',
-	comment: 'Short label in the voice tab. Keep it concise.',
 });
 const PUSH_TO_TALK_DESCRIPTOR = msg({
 	message: 'Push-to-talk',
@@ -299,35 +282,6 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 	const stereoMicrophoneAvailable = isStereoMicrophoneChoiceAvailable(activeInputLabel);
 	const setPushToTalkEnabled = (enabled: boolean) => {
 		const mode = enabled ? 'voice_push_to_talk' : 'voice_activity';
-		if (enabled && !isNativeDesktop && !inTauriShell) {
-			ModalCommands.push(
-				modal(() => (
-					<ConfirmModal
-						title={i18n._(PUSH_TO_TALK_LIMITED_DESCRIPTOR)}
-						description={
-							<p data-flx="user.voice-tab.set-push-to-talk-enabled.p">
-								<Trans>
-									In a browser, push-to-talk only works while the {ph({PRODUCT_NAME: RuntimeConfig.productName})} tab is
-									focused. Install the desktop app for system-wide push-to-talk.
-								</Trans>
-							</p>
-						}
-						primaryText={i18n._(DOWNLOAD_DESKTOP_APP_DESCRIPTOR)}
-						primaryVariant="primary"
-						secondaryText={i18n._(I_UNDERSTAND_DESCRIPTOR)}
-						onPrimary={() => {
-							void openExternalUrl(DESKTOP_DOWNLOAD_URL);
-						}}
-						onSecondary={() => {
-							Keybind.setTransmitMode(mode);
-							MediaEngine.handlePushToTalkModeChange();
-						}}
-						data-flx="user.voice-tab.set-push-to-talk-enabled.confirm-modal"
-					/>
-				)),
-			);
-			return;
-		}
 		if (enabled && isNativeMac && !inputMonitoringGranted) {
 			openMacPermissionsModal('input-monitoring');
 		}
@@ -402,16 +356,7 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 			{isPushToTalk && isPttLimited && (
 				<WarningAlert
 					actions={
-						!isNativeDesktop ? (
-							<Button
-								variant="primary"
-								small={true}
-								onClick={() => void openExternalUrl(DESKTOP_DOWNLOAD_URL)}
-								data-flx="user.voice-tab.render-ptt-controls.button.download-desktop-app"
-							>
-								{i18n._(DOWNLOAD_DESKTOP_APP_DESCRIPTOR)}
-							</Button>
-						) : (
+						isNativeDesktop && (
 							<Button
 								variant="primary"
 								small={true}

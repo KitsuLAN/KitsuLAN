@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {DESKTOP_DOWNLOAD_URL} from '@app/features/app/config/I18nDisplayConstants';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Button} from '@app/features/ui/button/Button';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import styles from '@app/features/voice/components/modals/ScreenSharePickerModal.module.css';
@@ -23,6 +23,8 @@ const GET_THE_DESKTOP_APP_DESCRIPTOR = msg({
 });
 export const DesktopDownloadCta: React.FC = () => {
 	const {i18n} = useLingui();
+	const url = KitsulanCapabilities.desktopDownloadUrl;
+	if (!url) return null;
 	return (
 		<div className={styles.downloadCta} data-flx="voice.screen-share-picker-modal.download-cta">
 			<div className={styles.downloadCopy} data-flx="voice.screen-share-picker-modal.download-copy">
@@ -57,7 +59,7 @@ export const DesktopDownloadCta: React.FC = () => {
 				</div>
 				<Button
 					variant="primary"
-					onClick={() => void openExternalUrl(DESKTOP_DOWNLOAD_URL)}
+					onClick={() => void openExternalUrl(url)}
 					data-flx="voice.screen-share-picker-modal.button--3"
 				>
 					{i18n._(GET_THE_DESKTOP_APP_DESCRIPTOR)}

@@ -20,9 +20,9 @@
 
 .privacyMark {
 	align-items: center;
-	background: #5865f2;
+	background: color-mix(in srgb, var(--brand-primary) 70%, black);
 	border-radius: 62.4375rem;
-	box-shadow: 0 1.125rem 3.25rem rgb(88 101 242 / 32%);
+	box-shadow: 0 1.125rem 3.25rem color-mix(in srgb, var(--brand-primary) 32%, transparent);
 	color: #fff;
 	display: flex;
 	height: 5.5rem;
