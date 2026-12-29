@@ -32,6 +32,7 @@ defmodule KitsulanWeb.Admin.FakeNode do
     else
       reply(conn, "node:settings", fn state ->
         %{mode: Map.get(state, :worker, "source"), automatic: Map.get(state, :automatic, false)}
+        |> Map.merge(Map.get(state, :extra, %{}))
       end)
     end
   end
@@ -45,6 +46,44 @@ defmodule KitsulanWeb.Admin.FakeNode do
       Agent.update(:fake_node, &Map.put(&1, :automatic, value))
       %{mode: "source", automatic: value, previous: Map.get(state, :automatic, false)}
     end)
+  end
+
+  get "/v1/node/knd1/releases" do
+    case Agent.get(:fake_node, &Map.get(&1, :jobs)) do
+      nil ->
+        send_resp(conn, 404, "")
+
+      jobs ->
+        after_id = fetch_query_params(conn).query_params["after"] |> String.to_integer()
+
+        reply(conn, "node:settings", fn _ ->
+          %{releases: Enum.filter(jobs, &(&1.id > after_id)) |> Enum.take(100)}
+        end)
+    end
+  end
+
+  post "/v1/node/knd1/releases/:id/:action" do
+    {:ok, "", conn} = read_body(conn)
+    id = String.to_integer(id)
+    [token] = get_req_header(conn, "kitsunebi-passport")
+    %{"action" => "node:settings"} = verify!(token)
+
+    status =
+      Agent.get_and_update(:fake_node, fn state ->
+        {Map.get(state, :conflict, false), %{state | calls: [{id, action} | state.calls]}}
+      end)
+
+    conn = put_resp_content_type(conn, "application/json")
+
+    if status do
+      send_resp(conn, 409, Jason.encode!(%{error: "stale_release"}))
+    else
+      send_resp(
+        conn,
+        if(action == "cancel", do: 200, else: 202),
+        Jason.encode!(%{id: id, action: action})
+      )
+    end
   end
 
   get "/v1/node/settings" do
@@ -509,12 +548,127 @@ defmodule KitsulanWeb.Admin.FilesTest do
              "нужно число больше нуля"
   end
 
+  defp job(id, state) do
+    %{
+      id: id,
+      issuer: "kitsulan:abc",
+      namespace: "mods:7",
+      name: "Pilot",
+      seq: 2,
+      from: String.duplicate("a", 64),
+      to: String.duplicate("b", 64),
+      state: state,
+      remaining: 0,
+      completed: 1,
+      failed: 0
+    }
+  end
+
+  test "KND1: статистика, ручные действия и журнал", %{conn: conn} do
+    fake_node()
+
+    extra = %{
+      cache_limit: 1024,
+      running: true,
+      queued: 3,
+      statistics: %{
+        patches: 1,
+        cache_bytes: 256,
+        potential_bytes: 4096,
+        results: %{generated: %{count: 1, elapsed_ms: 158}}
+      }
+    }
+
+    jobs = [
+      job(1, "available"),
+      job(2, "pending"),
+      job(3, "failed"),
+      %{job(4, "done") | completed: 0},
+      job(5, "cancelled")
+    ]
+
+    Agent.update(:fake_node, &Map.merge(&1, %{jobs: jobs, extra: extra}))
+    {:ok, view, _} = live(conn, ~p"/admin/files")
+    assert render_async(view) =~ "158 мс"
+    assert has_element?(view, "#knd1-stats", "256 Б")
+    assert has_element?(view, "#knd1-job-3", "Не удалось составить план")
+    assert has_element?(view, "#knd1-job-4", "Готовые патчи используются повторно")
+    assert has_element?(view, "#knd1-job-3 [phx-value-action=generate]")
+    refute has_element?(view, "#knd1-job-2 [phx-value-action=generate]")
+    refute has_element?(view, "#knd1-job-4 [phx-value-action=retry]")
+    assert has_element?(view, "#knd1-job-5 [phx-value-action=generate]")
+
+    for {id, action} <- [{1, "generate"}, {2, "cancel"}, {3, "retry"}] do
+      view |> element("#knd1-job-#{id} [phx-value-action=#{action}]") |> render_click()
+      assert render_async(view) =~ "Узел принял команду"
+
+      assert [%{source: :panel, target_id: ^id}] =
+               Audit.entries(:instance, kind: "files.knd1_#{action}")
+    end
+
+    refute Agent.get(:fake_node, &Map.has_key?(&1, :automatic))
+  end
+
+  test "KND1: зеркало, подмена задания и устаревшая команда", %{conn: conn} do
+    fake_node()
+
+    Agent.update(
+      :fake_node,
+      &Map.merge(&1, %{
+        worker: "apply-only",
+        jobs: [job(8, "pending"), job(9, "failed")],
+        conflict: true
+      })
+    )
+
+    {:ok, view, _} = live(conn, ~p"/admin/files")
+    render_async(view)
+    refute has_element?(view, "#knd1-job-9 button")
+
+    for {id, action} <- [{"9", "retry"}, {"10", "cancel"}, {"8", "generate"}, {"8", "other"}] do
+      render_click(view, "knd1_job", %{"id" => id, "action" => action})
+      render_async(view)
+    end
+
+    assert [] == Agent.get(:fake_node, &Enum.filter(&1.calls, fn call -> is_tuple(call) end))
+    Agent.update(:fake_node, &Map.put(&1, :jobs, [job(11, "available")]))
+    view |> element("#knd1-job-8 button") |> render_click()
+    assert render_async(view) =~ "Состояние задания"
+    assert has_element?(view, "#knd1-job-11")
+    assert {8, "cancel"} in Agent.get(:fake_node, & &1.calls)
+    assert [] == Audit.entries(:instance, kind: "files.knd1_cancel")
+  end
+
+  test "KND1: страницы и обновление активной очереди", %{conn: conn} do
+    fake_node()
+    jobs = Enum.map(1..100, &job(&1, "done")) ++ [job(101, "pending")]
+    Agent.update(:fake_node, &Map.put(&1, :jobs, jobs))
+    {:ok, view, _} = live(conn, ~p"/admin/files")
+    render_async(view)
+    refute has_element?(view, "#knd1-job-101")
+    view |> element("#knd1-jobs [phx-value-dir=next]") |> render_click()
+    render_async(view)
+    assert has_element?(view, "#knd1-job-101 [phx-value-action=cancel]")
+    Agent.update(:fake_node, &Map.put(&1, :jobs, [job(1, "done"), job(101, "done")]))
+    ref = :sys.get_state(view.pid).socket.assigns.poll
+    assert is_reference(ref)
+    send(view.pid, {:timeout, ref, :knd1})
+    render_async(view)
+    assert has_element?(view, "#knd1-job-101 [phx-value-action=generate]")
+    assert is_nil(:sys.get_state(view.pid).socket.assigns.poll)
+    view |> element("#knd1-jobs [phx-value-dir=back]") |> render_click()
+    render_async(view)
+    assert has_element?(view, "#knd1-job-1")
+  end
+
   test "KND1: настройка узла, журнал и независимость публичных файлов", %{conn: conn} do
     fake_node()
     public = Kitsulan.Instance.settings().public_files
     {:ok, view, _} = live(conn, ~p"/admin/files")
     render_async(view)
     assert has_element?(view, "#node-knd1")
+    refute has_element?(view, "#knd1-jobs")
+    refute has_element?(view, "#knd1-stats")
 
     assert view |> form("#node-knd1", %{"automatic" => true}) |> render_submit() =~
              "Настройка генерации KND1 сохранена."

@@ -6,6 +6,7 @@ Ecto.Adapters.SQL.Sandbox.mode(Kitsulan.Repo, :manual)
 defmodule PublicPatchPilot do
   use KitsulanWeb.ConnCase, async: false
   import KitsulanWeb.RpcHelpers
+  import Phoenix.LiveViewTest
   alias Kitsulan.{Files, Guilds}
   alias Kitsulan.Files.{Node, Public}
   alias Kitsulan.Guild.V1, as: G
@@ -110,24 +111,16 @@ defmodule PublicPatchPilot do
 
     {:ok, %{"automatic" => false} = config} = Node.put_knd1(:cli, false)
 
+    admin = Plug.Test.init_test_session(conn, %{"admin_token" => token})
+    {:ok, view, _} = live(admin, ~p"/admin/files")
+    render_async(view)
+    assert has_element?(view, "#node-knd1")
+
     if Map.has_key?(config, "statistics") do
-      now = System.system_time(:second)
-
-      passport =
-        Files.sign(%{
-          "sub" => "core",
-          "action" => "node:settings",
-          "iat" => now,
-          "exp" => now + 60
-        })
-
-      headers = [{"kitsunebi-passport", passport}]
-
       assert Enum.any?(1..100, fn _ ->
                Process.sleep(100)
 
-               %{status: 200, body: %{"releases" => [job]}} =
-                 Req.get!("#{base}/v1/node/knd1/releases?after=0", headers: headers, retry: false)
+               {:ok, [job]} = Node.knd1_releases(0)
 
                assert %{
                         "seq" => 2,
@@ -146,6 +139,39 @@ defmodule PublicPatchPilot do
       IO.inspect(stats, label: "Completed release 2")
       assert stats["patches"] == 1
       assert stats["results"]["generated"]["count"] == 1
+      {:ok, [%{"id" => id}]} = Node.knd1_releases(0)
+      assert {:ok, []} = Node.knd1_releases(id)
+      view |> element("#knd1-jobs [phx-value-dir=refresh]") |> render_click()
+      render_async(view)
+      assert has_element?(view, "#knd1-job-#{id}", "Pilot")
+      view |> element("#knd1-job-#{id} [phx-value-action=generate]") |> render_click()
+      assert render_async(view) =~ "Узел принял команду"
+
+      assert [%{source: :panel, target_id: ^id}] =
+               Kitsulan.Audit.entries(:instance, kind: "files.knd1_generate")
+
+      assert Enum.any?(1..100, fn _ ->
+               Process.sleep(100)
+               {:ok, [job]} = Node.knd1_releases(0)
+
+               # Уже готовый патч исключается из нового плана до обработки пар.
+               match?(
+                 %{"state" => "done", "completed" => 0, "remaining" => 0, "failed" => 0},
+                 job
+               )
+             end)
+
+      {:ok, %{"automatic" => false, "statistics" => repeated}} = Node.knd1()
+      IO.inspect(repeated, label: "Manual generation")
+      view |> element("#knd1-jobs [phx-value-dir=refresh]") |> render_click()
+      assert render_async(view) =~ "Готовые патчи используются повторно"
+      assert repeated["patches"] == 1
+      assert repeated["results"]["planned"]["count"] == 2
+      assert repeated["results"]["generated"]["count"] == 1
+      assert {:error, :conflict} = Node.knd1_command(:cli, id, "retry")
+      assert [] == Kitsulan.Audit.entries(:instance, kind: "files.knd1_retry")
+    else
+      refute has_element?(view, "#knd1-jobs")
     end
   end
 end

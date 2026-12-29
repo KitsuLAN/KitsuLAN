@@ -107,7 +107,59 @@ defmodule Kitsulan.Files.Node do
     end
   end
 
-  defp request(method, path, action, body \\ nil) do
+  @max_id 9_223_372_036_854_775_807
+  @actions ~w(generate retry cancel)
+
+  def knd1_releases(cursor) when is_integer(cursor) and cursor in 0..@max_id do
+    case request(:get, "/v1/node/knd1/releases?after=#{cursor}", "node:settings") do
+      {:ok, %{"releases" => rows}} when is_list(rows) and length(rows) <= 100 ->
+        if valid_page?(rows, cursor), do: {:ok, rows}, else: {:error, :unavailable}
+
+      {:ok, _} ->
+        {:error, :unavailable}
+
+      error ->
+        error
+    end
+  end
+
+  defp valid_page?([], _), do: true
+
+  defp valid_page?([%{"id" => id, "state" => state} = row | rest], cursor)
+       when is_integer(id) and id > cursor and id <= @max_id and
+              state in ~w(available pending failed done cancelled) do
+    Enum.all?(~w(name namespace issuer from to), &is_binary(row[&1])) and
+      Enum.all?(~w(seq completed remaining failed), &(is_integer(row[&1]) and row[&1] >= 0)) and
+      valid_page?(rest, id)
+  end
+
+  defp valid_page?(_, _), do: false
+
+  def knd1_command(actor, id, action)
+      when is_integer(id) and id in 1..@max_id and action in @actions do
+    expected = if action == "cancel", do: 200, else: 202
+
+    case request(:post, "/v1/node/knd1/releases/#{id}/#{action}", "node:settings", nil, expected) do
+      {:ok, %{"id" => ^id, "action" => ^action}} ->
+        Audit.instance!(actor, %{
+          kind: "files.knd1_#{action}",
+          target_kind: "knd1_job",
+          target_id: id
+        })
+
+        :ok
+
+      {:ok, _} ->
+        {:error, :unavailable}
+
+      error ->
+        error
+    end
+  end
+
+  def knd1_command(_, _, _), do: {:error, :invalid}
+
+  defp request(method, path, action, body \\ nil, expected \\ 200) do
     with true <- Files.url() != nil || {:error, :off},
          {:ok, base} <- Files.internal_base() do
       now = System.system_time(:second)
@@ -127,8 +179,13 @@ defmodule Kitsulan.Files.Node do
       options = if body, do: Keyword.put(options, :json, body), else: options
 
       case Req.request(options) do
-        {:ok, %{status: 200, body: %{} = reply}} ->
+        {:ok, %{status: ^expected, body: %{} = reply}} ->
           {:ok, reply}
+
+        {:ok, %{status: 409, body: %{"error" => reason}}}
+        when method == :post and action == "node:settings" and
+               reason in ~w(already_pending stale_release generation_disabled) ->
+          {:error, :conflict}
 
         {:ok, %{status: 404}} ->
           {:error, :outdated}

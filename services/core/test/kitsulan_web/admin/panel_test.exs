@@ -115,14 +115,22 @@ defmodule KitsulanWeb.Admin.PanelTest do
     conn = login(conn, "owner", "пароль-владельца")
     {:ok, view, _html} = live(conn, ~p"/admin")
 
+    previous = Health.report(:disk)
+    on_exit(fn -> Health.put(:disk, previous) end)
     view |> element("#health-disk button", "Проверить сейчас") |> render_click()
     assert eventually(fn -> render(view) =~ ~r/Свободно.*(в порядке|мало места)/s end)
   end
 
   test "беда на сервере — администратору в Synced и событием; другим — нет",
        %{port: port} = ctx do
+    # На рабочей машине уже может быть предупреждение о свободном месте.
+    previous = Health.report(:disk)
+    on_exit(fn -> Health.put(:disk, previous) end)
+    Health.check_now(:disk)
+    baseline = Enum.map(Health.problems(), &Atom.to_string/1)
+    refute "backup" in baseline
     {owner, synced, _} = sync(port, ctx.owner)
-    assert synced.instance_health.problems == []
+    assert synced.instance_health.problems == baseline
     {fox, fox_synced, _} = sync(port, ctx.user)
     assert fox_synced.instance_health == nil
 
@@ -141,7 +149,8 @@ defmodule KitsulanWeb.Admin.PanelTest do
     end)
 
     assert %{status: "failed"} = Health.check_now(:backup)
-    {owner, %{health: %{problems: ["backup"]}}} = next_ephemeral(owner, :instance_health_updated)
+    {owner, %{health: %{problems: problems}}} = next_ephemeral(owner, :instance_health_updated)
+    assert Enum.sort(problems) == Enum.sort(["backup" | baseline])
     assert {_fox, :timeout} = next_ephemeral(fox, :instance_health_updated, 300)
 
     # Та же беда при следующей проверке — без нового события.
@@ -150,7 +159,7 @@ defmodule KitsulanWeb.Admin.PanelTest do
 
     File.rm_rf!(dir)
     assert %{status: "off"} = Health.check_now(:backup)
-    {_owner, %{health: %{problems: []}}} = next_ephemeral(owner, :instance_health_updated)
+    {_owner, %{health: %{problems: ^baseline}}} = next_ephemeral(owner, :instance_health_updated)
   end
 
   defp eventually(check, tries \\ 40) do

@@ -121,7 +121,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
     ~H"""
     <div class="flex min-w-48 flex-col gap-1 text-xs">
       <div :for={{field, change} <- Enum.sort(@entry.changes)} class="flex flex-wrap gap-x-1">
-        <span class="font-mono text-neutral-500">{field}:</span>
+        <span class="font-mono text-neutral-500">{if field == "automatic_knd1", do: t(:knd1_label), else: field}:</span>
         <span class="break-all">{change_text(change)}</span>
       </div>
       <p :if={@entry.reason != ""}>
@@ -143,6 +143,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
   defp target_label("client_build", _id), do: t(:target_client_build)
   defp target_label("instance_home", _id), do: t(:target_instance_home)
   defp target_label("placement_policy", _id), do: t(:target_placement_policy)
+  defp target_label("knd1_job", _id), do: t(:knd1_job)
   defp target_label("files_node", _id), do: t(:target_files_node)
   defp target_label("voice_node", _id), do: t(:target_voice_node)
   defp target_label("device", _id), do: t(:target_device)
@@ -177,7 +178,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
        do: :success
 
   defp kind_variant(kind)
-       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited files.node_settings files.knd1),
+       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited files.node_settings files.knd1 files.knd1_generate files.knd1_retry files.knd1_cancel),
        do: :info
 
   defp kind_variant(_kind), do: :default

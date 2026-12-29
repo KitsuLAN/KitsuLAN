@@ -19,6 +19,8 @@ defmodule KitsulanWeb.Admin.FilesLive do
   alias Kitsulan.Guilds.{Channel, Guild, Role}
   alias Kitsulan.Identity.User
 
+  alias KitsulanWeb.Admin.Knd1Panel
+
   @top 10
   @mib 1024 * 1024
   @gib 1024 * @mib
@@ -44,6 +46,9 @@ defmodule KitsulanWeb.Admin.FilesLive do
         page_title: t(:nav_files),
         node: :loading,
         knd1: :loading,
+        jobs: :loading,
+        cursors: [0],
+        poll: nil,
         health: Health.report(:files)
       )
       |> assign_core()
@@ -55,7 +60,25 @@ defmodule KitsulanWeb.Admin.FilesLive do
     socket
     |> assign(knd1: :loading)
     |> start_async(:node, &Node.stats/0)
-    |> start_async(:knd1, &Node.knd1/0)
+    |> ask_knd1([0])
+  end
+
+  defp ask_knd1(socket, [cursor | _] = cursors) do
+    if socket.assigns.poll, do: Process.cancel_timer(socket.assigns.poll)
+
+    socket
+    |> assign(cursors: cursors, poll: nil)
+    |> start_async(:knd1, fn ->
+      with {:ok, config} <- Node.knd1() do
+        jobs =
+          case Node.knd1_releases(cursor) do
+            {:ok, rows} -> rows
+            {:error, reason} -> reason
+          end
+
+        {:ok, config, jobs}
+      end
+    end)
   end
 
   defp assign_core(socket) do
@@ -189,7 +212,11 @@ defmodule KitsulanWeb.Admin.FilesLive do
       when raw in ["true", "false"] do
     case Node.put_knd1(actor(socket), raw == "true") do
       {:ok, config} ->
-        {:noreply, socket |> assign(knd1: config) |> put_flash(:info, t(:knd1_saved))}
+        {:noreply,
+         socket
+         |> assign(knd1: config)
+         |> ask_knd1(socket.assigns.cursors)
+         |> put_flash(:info, t(:knd1_saved))}
 
       {:error, _} ->
         {:noreply, socket |> put_flash(:error, t(:knd1_error)) |> ask_node()}
@@ -198,6 +225,42 @@ defmodule KitsulanWeb.Admin.FilesLive do
 
   def handle_event("save_knd1", _, socket),
     do: {:noreply, put_flash(socket, :error, t(:knd1_error))}
+
+  def handle_event("knd1_page", %{"dir" => dir}, socket) do
+    %{jobs: jobs, cursors: cursors} = socket.assigns
+
+    next =
+      case {dir, cursors} do
+        {"next", _} when length(jobs) == 100 -> [List.last(jobs)["id"] | cursors]
+        {"back", [_, _ | _]} -> tl(cursors)
+        _ -> cursors
+      end
+
+    {:noreply, socket |> assign(jobs: :loading) |> ask_knd1(next)}
+  end
+
+  def handle_event("knd1_job", params, socket) do
+    %{jobs: jobs, knd1: config, cursors: cursors} = socket.assigns
+
+    result =
+      with %{"action" => action, "id" => id} <- params,
+           true <- is_map(config) and is_list(jobs),
+           %{} = job <- Enum.find(jobs, &(to_string(&1["id"]) == id)),
+           true <- action in Knd1Panel.actions(config["mode"], job["state"]) do
+        Node.knd1_command(actor(socket), job["id"], action)
+      else
+        _ -> {:error, :conflict}
+      end
+
+    socket =
+      case result do
+        :ok -> put_flash(socket, :info, t(:knd1_accepted))
+        {:error, :conflict} -> put_flash(socket, :error, t(:knd1_conflict))
+        _ -> put_flash(socket, :error, t(:knd1_failed))
+      end
+
+    {:noreply, socket |> assign(jobs: :loading) |> ask_knd1(cursors)}
+  end
 
   defp budget(""), do: {:ok, nil}
   defp budget(raw), do: parse_units(raw, @gib, "max_bytes")
@@ -227,13 +290,21 @@ defmodule KitsulanWeb.Admin.FilesLive do
     do: :erlang.float_to_binary(bytes / unit, [:compact, decimals: 2])
 
   @impl true
-  def handle_async(:knd1, {:ok, {:ok, config}}, socket),
-    do: {:noreply, assign(socket, knd1: config)}
+  def handle_async(:knd1, {:ok, {:ok, config, jobs}}, socket) do
+    poll =
+      if is_list(jobs) and
+           (config["running"] == true or Enum.any?(jobs, &(&1["state"] == "pending"))) do
+        :erlang.start_timer(3000, self(), :knd1)
+      end
+
+    {:noreply, assign(socket, knd1: config, jobs: jobs, poll: poll)}
+  end
 
   def handle_async(:knd1, {:ok, {:error, reason}}, socket),
-    do: {:noreply, assign(socket, knd1: reason)}
+    do: {:noreply, assign(socket, knd1: reason, jobs: :unavailable)}
 
-  def handle_async(:knd1, {:exit, _}, socket), do: {:noreply, assign(socket, knd1: :unavailable)}
+  def handle_async(:knd1, {:exit, _}, socket),
+    do: {:noreply, assign(socket, knd1: :unavailable, jobs: :unavailable)}
 
   def handle_async(:node, {:ok, {:ok, stats}}, socket),
     do: {:noreply, assign(socket, node: stats)}
@@ -245,6 +316,11 @@ defmodule KitsulanWeb.Admin.FilesLive do
     do: {:noreply, assign(socket, node: :unavailable)}
 
   @impl true
+  def handle_info({:timeout, ref, :knd1}, %{assigns: %{poll: ref}} = socket),
+    do: {:noreply, ask_knd1(socket, socket.assigns.cursors)}
+
+  def handle_info({:timeout, _, :knd1}, socket), do: {:noreply, socket}
+
   def handle_info({:health, :files, report}, socket),
     do: {:noreply, assign(socket, health: report)}
 
@@ -373,6 +449,7 @@ defmodule KitsulanWeb.Admin.FilesLive do
             <% _ -> %>
               {t(:node_unavailable)}
           <% end %>
+          <Knd1Panel.panel :if={is_map(@knd1)} config={@knd1} jobs={@jobs} back={@cursors != [0]} />
         </.section_card>
       </div>
 
