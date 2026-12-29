@@ -1,0 +1,290 @@
+[
+  {
+    "mode": "early",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 16843785,
+    "ms": 115.464,
+    "cpu_ms": 89,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 137.19,
+    "background": ":ok"
+  },
+  {
+    "mode": "full-0-0",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 104.513,
+    "cpu_ms": 80,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.28,
+    "background": "nil"
+  },
+  {
+    "mode": "delta-0-0",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 153.931,
+    "cpu_ms": 106,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 117.23,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "delta-0-1",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 155.861,
+    "cpu_ms": 122,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 116.59,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "full-0-1",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 116.484,
+    "cpu_ms": 84,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.32,
+    "background": "nil"
+  },
+  {
+    "mode": "full-0-2",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 108.96,
+    "cpu_ms": 84,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.27,
+    "background": "nil"
+  },
+  {
+    "mode": "delta-0-2",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 159.961,
+    "cpu_ms": 122,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 111.33,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "full-100-0",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1428.878,
+    "cpu_ms": 161,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 1.04,
+    "background": "nil"
+  },
+  {
+    "mode": "delta-100-0",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 136.965,
+    "cpu_ms": 106,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 96.8,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "delta-100-1",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 191.907,
+    "cpu_ms": 131,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 121.63,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "full-100-1",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1421.7,
+    "cpu_ms": 208,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 1.98,
+    "background": "nil"
+  },
+  {
+    "mode": "full-100-2",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1429.717,
+    "cpu_ms": 151,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 1.83,
+    "background": "nil"
+  },
+  {
+    "mode": "delta-100-2",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 234.936,
+    "cpu_ms": 149,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 193.04,
+    "background": ":ok",
+    "catalog": 404,
+    "unusable_bytes": 66017
+  },
+  {
+    "mode": "legacy",
+    "seq": 2,
+    "requests": 6,
+    "body_bytes": 16843760,
+    "ms": 132.768,
+    "cpu_ms": 101,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 110.95,
+    "background": ":ok"
+  },
+  {
+    "mode": "corrupt",
+    "seq": 2,
+    "requests": 8,
+    "body_bytes": 16910376,
+    "ms": 112.364,
+    "cpu_ms": 85,
+    "patch": [
+      200
+    ],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 111.35,
+    "background": ":ok"
+  },
+  {
+    "mode": "broken",
+    "seq": 2,
+    "requests": 8,
+    "body_bytes": 16910376,
+    "ms": 144.469,
+    "cpu_ms": 109,
+    "patch": [
+      200
+    ],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 61.07,
+    "background": "{:error, :generation}"
+  },
+  {
+    "mode": "outage",
+    "seq": 1,
+    "requests": 8,
+    "body_bytes": 1451,
+    "ms": 34.082,
+    "cpu_ms": 22,
+    "patch": [
+      503
+    ],
+    "full": [
+      503
+    ],
+    "mbps": 0,
+    "tail_ms": 0.07,
+    "background": "nil"
+  },
+  {
+    "mode": "retry",
+    "seq": 2,
+    "requests": 6,
+    "body_bytes": 67295,
+    "ms": 111.181,
+    "cpu_ms": 95,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 110.16,
+    "background": ":ok"
+  }
+]

@@ -1,0 +1,308 @@
+[
+  {
+    "mode": "early",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 16843785,
+    "ms": 201.809,
+    "cpu_ms": 131,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.9,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "full-0-0",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 131.632,
+    "cpu_ms": 107,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.61,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "delta-0-0",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 192.405,
+    "cpu_ms": 147,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 1.83,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "delta-0-1",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 175.449,
+    "cpu_ms": 142,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 1.67,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "full-0-1",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 209.222,
+    "cpu_ms": 116,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 2.12,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "full-0-2",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 167.577,
+    "cpu_ms": 117,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 2.03,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "delta-0-2",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 220.091,
+    "cpu_ms": 150,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 2.21,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "full-100-0",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1633.009,
+    "cpu_ms": 174,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 8.35,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "delta-100-0",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 387.177,
+    "cpu_ms": 165,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 3.39,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "delta-100-1",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 293.835,
+    "cpu_ms": 160,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 2.37,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "full-100-1",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1629.294,
+    "cpu_ms": 169,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 2.22,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "full-100-2",
+    "seq": 2,
+    "requests": 5,
+    "body_bytes": 16843760,
+    "ms": 1517.98,
+    "cpu_ms": 158,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 100,
+    "tail_ms": 14.22,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "delta-100-2",
+    "seq": 2,
+    "requests": 7,
+    "body_bytes": 67624,
+    "ms": 261.212,
+    "cpu_ms": 155,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 100,
+    "tail_ms": 2.2,
+    "background": "nil",
+    "mirror_artifacts": 0,
+    "catalog": 404,
+    "unusable_bytes": 0
+  },
+  {
+    "mode": "legacy",
+    "seq": 2,
+    "requests": 6,
+    "body_bytes": 16843760,
+    "ms": 144.522,
+    "cpu_ms": 109,
+    "patch": [],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.85,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "corrupt",
+    "seq": 2,
+    "requests": 8,
+    "body_bytes": 16910376,
+    "ms": 166.13,
+    "cpu_ms": 105,
+    "patch": [
+      200
+    ],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.63,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "broken",
+    "seq": 2,
+    "requests": 8,
+    "body_bytes": 16910376,
+    "ms": 184.526,
+    "cpu_ms": 140,
+    "patch": [
+      200
+    ],
+    "full": [
+      200
+    ],
+    "mbps": 0,
+    "tail_ms": 1.91,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "outage",
+    "seq": 1,
+    "requests": 8,
+    "body_bytes": 1451,
+    "ms": 48.886,
+    "cpu_ms": 36,
+    "patch": [
+      503
+    ],
+    "full": [
+      503
+    ],
+    "mbps": 0,
+    "tail_ms": 0.1,
+    "background": "nil",
+    "mirror_artifacts": 0
+  },
+  {
+    "mode": "retry",
+    "seq": 2,
+    "requests": 6,
+    "body_bytes": 67295,
+    "ms": 159.769,
+    "cpu_ms": 121,
+    "patch": [
+      200
+    ],
+    "full": [],
+    "mbps": 0,
+    "tail_ms": 0.14,
+    "background": "nil",
+    "mirror_artifacts": 0
+  }
+]

@@ -5,6 +5,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -28,7 +29,9 @@ class DoctorTest(unittest.TestCase):
                                       backup=dict(status="off"), files=dict(status="unknown")))
         self.stopped = set()
         self.secret = "DO_NOT_SHARE"
+        self.disk = SimpleNamespace(total=100 * doctor.GIB, free=20 * doctor.GIB)
         for mock in (patch.object(doctor, "ENV", env), patch.object(doctor, "PENDING", env.with_name("pending")),
+                     patch.object(doctor.shutil, "disk_usage", return_value=self.disk),
                      patch.dict(doctor.os.environ, {}, clear=True), patch.object(doctor, "command", self.run_command)):
             mock.start()
             self.addCleanup(mock.stop)
@@ -76,6 +79,10 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(rows["client"][0], "ok")
         for key in ("public", "schedule", "backup", "clock", "storage"):
             self.assertEqual(rows[key][0], "skip")
+
+    def test_low_host_disk(self):
+        self.disk.free = 9 * doctor.GIB
+        self.assertEqual(self.report(1)["host_disk"][0], "error")
 
     def test_503_does_not_hide_healthy_services(self):
         self.stopped.add("livekit")

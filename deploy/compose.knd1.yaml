@@ -1,0 +1,17 @@
+# Optional mirror overlay. See docs/KND1_MIRROR.md.
+services:
+  kitsunebi:
+    environment:
+      KITSUNEBI_UPDATE_WORKER: /usr/local/bin/kn-update-worker
+      KITSUNEBI_UPDATE_MIRROR: "${KITSUNEBI_UPDATE_MIRROR:-apply-only}"
+      KITSUNEBI_FOLLOW: "${KITSUNEBI_FOLLOW:-}"
+      KITSUNEBI_UPDATE_CACHE_BYTES: "${KITSUNEBI_UPDATE_CACHE_BYTES:-1073741824}"
+      KITSUNEBI_UPDATE_WORK_BYTES: "${KITSUNEBI_UPDATE_WORK_BYTES:-8589934592}"
+      KITSUNEBI_UPDATE_TIMEOUT_MS: "${KITSUNEBI_UPDATE_TIMEOUT_MS:-600000}"
+    volumes:
+      - type: bind
+        source: ${KITSUNEBI_WORKER_PATH:?Set absolute path to the Linux kn-update-worker}
+        target: /usr/local/bin/kn-update-worker
+        read_only: true
+        bind:
+          create_host_path: false
