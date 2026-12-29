@@ -10,12 +10,10 @@ import {
 	fetchAppShellNavigation,
 	type PrecacheEntry,
 	precacheAssets,
-	seedAppShell,
 } from '@app/features/platform/service_worker/WorkerAppShell';
 import {
 	shouldDeleteWorkerCache,
 	WORKER_CACHE_PREFIX,
-	WORKER_NAVIGATION_CACHE_PREFIX,
 } from '@app/features/platform/service_worker/WorkerCacheCleanup';
 import {
 	getWorkerFetchRoute,
@@ -59,9 +57,7 @@ const CRITICAL_ASSET_URLS = new Set(
 	),
 );
 const PRECACHE_CACHE = `${WORKER_CACHE_PREFIX}-precache-${SERVICE_WORKER_VERSION}`;
-const NAVIGATION_CACHE = `${WORKER_NAVIGATION_CACHE_PREFIX}${SERVICE_WORKER_VERSION}`;
-const EXPECTED_CACHES = new Set([PRECACHE_CACHE, NAVIGATION_CACHE]);
-const NAVIGATION_NETWORK_TIMEOUT_MS = 650;
+const EXPECTED_CACHES = new Set([PRECACHE_CACHE]);
 const serviceWorkerCaches = self.caches;
 const isNativeDesktopUserAgent = (userAgent: string): boolean => /\bElectron\/\d+(?:\.\d+)*/.test(userAgent);
 
@@ -91,14 +87,7 @@ const appShellRuntime: AppShellRuntime = {
 	caches: serviceWorkerCaches,
 	fetch: (request) => fetch(request),
 	origin: self.location.origin,
-	version: SERVICE_WORKER_VERSION,
 	precacheName: PRECACHE_CACHE,
-	navigationCacheName: NAVIGATION_CACHE,
-	networkTimeoutMs: NAVIGATION_NETWORK_TIMEOUT_MS,
-	onBuildMismatch: () => self.registration.update(),
-	onCacheWriteError: (error) => {
-		void log('warn', 'app shell cache put failed', {error: describeError(error)});
-	},
 };
 const cleanupOldCaches = async (): Promise<void> => {
 	const names = await serviceWorkerCaches.keys();
@@ -143,7 +132,6 @@ self.addEventListener('install', (event: ExtendableEvent) => {
 				.catch((error: unknown) => log('warn', 'static routes were refused', error));
 			await ensureServiceWorkerReady;
 			await precacheAssets(appShellRuntime, PRECACHE_MANIFEST);
-			await seedAppShell(appShellRuntime);
 			await log('info', 'install');
 			self.skipWaiting();
 		})(),
@@ -172,7 +160,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
 		return;
 	}
 	if (route === 'navigation') {
-		event.respondWith(fetchAppShellNavigation(appShellRuntime, request, (work) => event.waitUntil(work)));
+		event.respondWith(fetchAppShellNavigation(appShellRuntime.fetch, request, self.navigator.language));
 		return;
 	}
 	if (route === 'metadata') {

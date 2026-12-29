@@ -40,12 +40,6 @@ export function getWorkerStaticRoutes(
 	];
 }
 
-function isNavigationRequest(request: Request): boolean {
-	if (request.mode === 'navigate') return true;
-	const accept = request.headers.get('accept') ?? '';
-	return request.destination === 'document' || accept.includes('text/html');
-}
-
 export function getWorkerFetchRoute(
 	request: Request,
 	workerOrigin: string,
@@ -61,7 +55,7 @@ export function getWorkerFetchRoute(
 	if (url.origin !== workerOrigin) {
 		return 'ignore';
 	}
-	if (isNavigationRequest(request)) {
+	if (request.mode === 'navigate') {
 		return isAppNavigationPath(url.pathname) ? 'navigation' : 'ignore';
 	}
 	if (url.pathname === '/manifest.json' || url.pathname === '/version.json') {

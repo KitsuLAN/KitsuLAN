@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const APP_NAVIGATION_EXACT_PATHS = new Set([
+	'/',
+	'/index.html',
 	'/app',
 	'/login',
 	'/register',
@@ -35,11 +37,4 @@ export function isAppNavigationPath(pathname: string): boolean {
 		return true;
 	}
 	return APP_NAVIGATION_PREFIXES.some((prefix) => normalizedPathname.startsWith(prefix));
-}
-
-const SIGNED_IN_SHELL_EXACT_PATHS = new Set(['/app', '/bookmarks', '/mentions', '/notifications', '/you']);
-
-export function servesSignedInShell(pathname: string): boolean {
-	const normalizedPathname = normalizePathname(pathname);
-	return SIGNED_IN_SHELL_EXACT_PATHS.has(normalizedPathname) || normalizedPathname.startsWith('/channels/');
 }
