@@ -101,6 +101,27 @@ def experiment(folder, binary, srv, roots):
     return rows
 
 
+def check_tauri(srv, env):
+    for mode in ("auto", "corrupt"):
+        srv.requests, srv.mode, srv.speed = [], mode, 0
+        subprocess.run(
+            ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
+             "releases::tests::public_node", "--", "--ignored", "--exact"],
+            cwd=HERE.parents[2]/"clients", check=True,
+            env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
+        kinds = [kind for kind, _, _ in srv.requests]
+        assert "patch" in kinds and ("data" in kinds) == (mode == "auto")
+        assert all(code in (200, 206) for _, code, _ in srv.requests)
+        print(mode, [(k, n) for k, _, n in srv.requests if k != "data"], flush=True)
+
+
+def write_fixture(folder):
+    rng = random.Random(307)
+    old = rng.randbytes(16*M)
+    (folder/"old").write_bytes(old)
+    (folder/"new").write_bytes(old[:4*M]+rng.randbytes(65536)+old[4*M:])
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run without -O")
@@ -113,10 +134,7 @@ def main():
     assert worker.is_file() and (tauri or binary.is_file())
     with tempfile.TemporaryDirectory(dir=root) as work, http.server.HTTPServer((LOCAL, 0), Relay) as srv:
         folder = Path(work)
-        rng = random.Random(307)
-        old = rng.randbytes(16*M)
-        (folder/"old").write_bytes(old)
-        (folder/"new").write_bytes(old[:4*M]+rng.randbytes(65536)+old[4*M:])
+        write_fixture(folder)
         env = {k:v for k,v in os.environ.items() if not k.startswith(("KITSULAN_", "KITSUNEBI_"))}
         env.update(MIX_ENV="test", PILOT_DIR=work, PILOT_WORKER=str(worker))
         proc = subprocess.Popen(["mix","run","--no-start","--no-compile",str(HERE/"node.exs")],
@@ -133,16 +151,7 @@ def main():
             threading.Thread(target=srv.serve_forever, daemon=True).start()
             try:
                 if tauri:
-                    for mode in ("auto", "corrupt"):
-                        srv.requests, srv.mode, srv.speed = [], mode, 0
-                        subprocess.run(
-                            ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
-                             "releases::tests::public_node", "--", "--ignored", "--exact"],
-                            cwd=HERE.parents[2]/"clients", check=True,
-                            env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
-                        kinds = [kind for kind, _, _ in srv.requests]
-                        assert "patch" in kinds and ("data" in kinds) == (mode == "auto")
-                        print(mode, len(kinds), "responses")
+                    check_tauri(srv, env)
                 else:
                     rows = experiment(folder,binary,srv,roots)
             finally:
