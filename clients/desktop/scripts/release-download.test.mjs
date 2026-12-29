@@ -60,3 +60,17 @@ test('native transfer requires opt-in and only its owner receives progress or ca
 	assert.equal(downloads.active, null);
 	assert.equal(globalThis.receive, null);
 });
+
+test('completion releases the slot before a follow-up download starts', async () => {
+	const file = {hash: '2'.repeat(64), size: 12, name: 'mod', base: 'https://files.test', ru: true};
+	globalThis.post = (message) => shell.receive('a', message, (_, reply) => globalThis.receive(reply), true);
+	globalThis.ipc = async (_, {progress, input}) => {
+		progress.onmessage(file.size);
+		return input.update ? 'patch' : 'full';
+	};
+	for (const mode of ['auto', 'full', 'auto']) {
+		downloads.select(mode);
+		assert.equal(await downloads.start(file), mode === 'auto' ? 'patch' : 'full');
+		assert.equal(downloads.active, null);
+	}
+});

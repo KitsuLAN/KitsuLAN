@@ -228,7 +228,12 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 											<Trans>Use standard download</Trans>
 										</button>
 									) : ReleaseDownloads.mode !== 'standard' || Downloads.canDownloadPublic(file.size) ? (
-										<button type="button" className={styles.link} onClick={() => download(file, loaded)}>
+										<button
+											type="button"
+											className={styles.link}
+											disabled={ReleaseDownloads.mode !== 'standard' && ReleaseDownloads.active !== null}
+											onClick={() => download(file, loaded)}
+										>
 											{i18n._(DOWNLOAD)}
 										</button>
 									) : (

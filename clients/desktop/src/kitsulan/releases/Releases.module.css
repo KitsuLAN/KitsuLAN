@@ -142,7 +142,13 @@
 	text-decoration: none;
 }
 
-.link:hover {
+.link:disabled {
+	cursor: default;
+	color: var(--text-secondary);
+}
+
+.link:enabled:hover,
+a.link:hover {
 	text-decoration: underline;
 }
 
@@ -152,6 +158,10 @@
 	flex-wrap: wrap;
 	gap: 6px 12px;
 	margin-bottom: 4px;
+}
+
+.mode span {
+	overflow-wrap: anywhere;
 }
 
 .mode select {

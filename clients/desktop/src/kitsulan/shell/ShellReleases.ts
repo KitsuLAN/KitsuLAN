@@ -23,12 +23,16 @@ class ShellReleases {
 		}
 		if (message.type !== 'download-release') return false;
 		const {id, base, hash, size, name, update, ru} = message;
-		const finish = (result: ReleaseResult) => post(slot, {type: 'release-result', id, result});
+		const reply = (result: ReleaseResult) => post(slot, {type: 'release-result', id, result});
 		if (!nativeShell || !visible || this.current) {
-			finish(this.current ? 'busy' : 'failed');
+			reply(this.current ? 'busy' : 'failed');
 			return true;
 		}
 		this.current = {slot, id};
+		const finish = (result: ReleaseResult) => {
+			this.current = null;
+			reply(result);
+		};
 		const progress = new Channel<number>();
 		progress.onmessage = (done) => post(slot, {type: 'release-progress', id, done});
 		void invoke<'full' | 'patch'>('download_release', {id, slot, input: {base, hash, size, name, update, ru}, progress})
@@ -44,9 +48,6 @@ class ShellReleases {
 					default:
 						finish('failed');
 				}
-			})
-			.finally(() => {
-				this.current = null;
 			});
 		return true;
 	}

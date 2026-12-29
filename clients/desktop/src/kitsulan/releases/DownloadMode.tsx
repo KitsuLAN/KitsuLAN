@@ -6,6 +6,7 @@ import {observer} from 'mobx-react-lite';
 
 export const DownloadMode = observer(() => {
 	if (!nativeReleases) return null;
+	const item = ReleaseDownloads.active;
 	return (
 		<div className={styles.summary}>
 			<label className={styles.mode}>
@@ -17,10 +18,25 @@ export const DownloadMode = observer(() => {
 				</select>
 			</label>
 			{ReleaseDownloads.mode === 'auto' && (
-				<Trans>Choose a previous copy. KitsuLAN will compare a patch with a full download and save a new file.</Trans>
+				<Trans>The server will receive the hash of the previous copy you choose. KitsuLAN will save a new file using a patch or a full download.</Trans>
 			)}
 			{ReleaseDownloads.mode !== 'standard' && (
 				<div><Trans>Direct connection without a proxy. Use standard download for mirrors or files over 16 GiB.</Trans></div>
+			)}
+			{item && (
+				<div role="status" className={styles.mode}>
+					<span dir="auto">{item.name}</span>
+					{item.cancelling ? (
+						<Trans>Cancelling download…</Trans>
+					) : item.done === item.size ? (
+						<Trans>Verifying file…</Trans>
+					) : (
+						<progress value={item.done || undefined} max={item.size} aria-label={item.name} />
+					)}
+					<button type="button" className={styles.link} disabled={item.cancelling} onClick={ReleaseDownloads.cancel}>
+						<Trans>Cancel download</Trans>
+					</button>
+				</div>
 			)}
 		</div>
 	);

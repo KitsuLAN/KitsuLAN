@@ -41672,8 +41672,8 @@ msgid "Update from an existing file"
 msgstr "Обновить из предыдущей копии"
 
 #: src/kitsulan/releases/DownloadMode.tsx
-msgid "Choose a previous copy. KitsuLAN will compare a patch with a full download and save a new file."
-msgstr "Выберите предыдущую копию. KitsuLAN сравнит патч с полной загрузкой и сохранит новый файл."
+msgid "The server will receive the hash of the previous copy you choose. KitsuLAN will save a new file using a patch or a full download."
+msgstr "Сервер получит хеш выбранной предыдущей копии. KitsuLAN сохранит новый файл, применив патч или скачав файл целиком."
 
 #: src/kitsulan/releases/DownloadMode.tsx
 msgid "Direct connection without a proxy. Use standard download for mirrors or files over 16 GiB."
