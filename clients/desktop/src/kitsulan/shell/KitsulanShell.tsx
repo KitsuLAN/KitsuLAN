@@ -25,6 +25,7 @@ import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
 import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import shellReleases from '@app/kitsulan/shell/ShellReleases';
 import shellPasskeys from '@app/kitsulan/shell/ShellPasskeys';
 import {receivePerf} from '@app/kitsulan/shell/ShellPerf';
 import shellShortcuts from '@app/kitsulan/shell/ShellShortcuts';
@@ -138,7 +139,11 @@ export function KitsulanShell({
 	useEffect(() => shellShortcuts.start((id, message) => post(id, message)), []);
 	const shortcutsStatus = useSyncExternalStore(shellShortcuts.subscribe, shellShortcuts.snapshot);
 	const slotIdsKey = state.slots.map((slot) => slot.id).join(' ');
-	useEffect(() => shellShortcuts.retain(new Set(slotIdsKey.split(' '))), [slotIdsKey]);
+	useEffect(() => {
+		const slots = new Set(slotIdsKey.split(' '));
+		shellShortcuts.retain(slots);
+		shellReleases.retain(slots);
+	}, [slotIdsKey]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -148,6 +153,7 @@ export function KitsulanShell({
 			for (const [id, frame] of frames.current) {
 				if (frame.contentWindow !== event.source) continue;
 				if (shellShortcuts.receive(id, message)) return;
+				if (shellReleases.receive(id, message, post, displayedRef.current.includes(id))) return;
 				if (shellPasskeys.receive(id, message, post)) return;
 				if (receivePerf(message)) return;
 				if (message.type === 'ready') {

@@ -16,6 +16,9 @@ members = [
 ]
 exclude = ["packages/markdown_parser/rust/fuzz", "e2e/fuzz"]
 
+[workspace.dependencies]
+kitsunebi-http = { git = "https://github.com/KitsuLAN/kitsunebi-core", rev = "2394de7d9b0f25fd0be09dfa43de52f91299bc5a" }
+
 [profile.release]
 lto = "fat"
 codegen-units = 1

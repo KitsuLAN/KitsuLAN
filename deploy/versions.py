@@ -89,8 +89,11 @@ def sync(write=False):
           '{ git = "https://github.com/KitsuLAN/kitsunebi-core", version = "=%s", rev = "%s" }'
           % (LIB["version"], LIB["revision"]))
     field("clients/Cargo.lock", r'^(name = "kitsunebi-core"\nversion = ")[^"]+', LIB["version"], False)
-    field("clients/Cargo.lock", r'^(source = "git\+https://github.com/KitsuLAN/kitsunebi-core\?rev=)[^"]+',
-          "{revision}#{revision}".format(**LIB), False)
+    field("clients/Cargo.toml", r'^(kitsunebi-http = \{ git = "https://github.com/KitsuLAN/kitsunebi-core", rev = ")[a-f0-9]{40}',
+          LIB["revision"])
+    for crate in ("kitsunebi-core", "kitsunebi-delta", "kitsunebi-http"):
+        field("clients/Cargo.lock", rf'^(name = "{crate}"\nversion = "[^"]+"\nsource = "git\+https://github.com/KitsuLAN/kitsunebi-core\?rev=)[^"]+',
+              "{revision}#{revision}".format(**LIB), False)
     if stale:
         raise ValueError("Рассинхронизация с release.json. Проверьте --sync и Cargo.lock: " + ", ".join(stale))
 

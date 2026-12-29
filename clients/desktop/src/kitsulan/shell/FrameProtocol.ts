@@ -14,7 +14,12 @@ const PROTOCOL = 'kitsulan.shell.v1';
  * Окно Fluxer → оболочка. Прочитанное и уведомления Fluxer решает по фокусу своего окна: видимое
  * оболочка фокусирует, скрытое не отмечает прочитанным и уведомляет.
  */
+export type ReleaseResult = 'full' | 'patch' | 'cancelled' | 'busy' | 'exists' | 'stale' | 'integrity' | 'failed';
+
 export type FrameToShell =
+	| {readonly type: 'download-release'; readonly id: string; readonly base: string; readonly hash: string;
+			readonly size: number; readonly name: string; readonly update: boolean; readonly ru: boolean}
+	| {readonly type: 'cancel-release'; readonly id: string}
 	/** Кто вошёл в окне: аккаунт и инстанс (имя, значок) — для значка в колонке и для перезапуска. */
 	| {
 			readonly type: 'identity';
@@ -130,6 +135,8 @@ export interface SlotSummary {
 
 /** Оболочка → окно Fluxer. */
 export type ShellToFrame =
+	| {readonly type: 'release-progress'; readonly id: string; readonly done: number}
+	| {readonly type: 'release-result'; readonly id: string; readonly result: ReleaseResult}
 	/** Повторный щелчок по выбранному значку колонки — главная инстанса (Р110). */
 	| {readonly type: 'open-home'}
 	/**
@@ -205,6 +212,7 @@ export interface FrameBinding {
 	readonly instanceUrl: string | null;
 	/** Оболочка — приложение Tauri: сочетания вне фокуса окно получает через неё (Ш7в, Р272). */
 	readonly nativeShortcuts?: boolean;
+	readonly nativeReleases?: boolean;
 }
 
 const NAME_PREFIX = 'kitsulan-frame:';
@@ -224,6 +232,7 @@ export function readFrameBinding(name: string): FrameBinding | null {
 			accountKey: typeof parsed.accountKey === 'string' ? parsed.accountKey : null,
 			instanceUrl: typeof parsed.instanceUrl === 'string' ? parsed.instanceUrl : null,
 			nativeShortcuts: parsed.nativeShortcuts === true,
+			...(parsed.nativeReleases === true && {nativeReleases: true}),
 		};
 	} catch {
 		return null;

@@ -1,0 +1,13 @@
+[package]
+name = "kitsulan-routed-pilot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+kitsunebi-http = { git = "https://github.com/KitsuLAN/kitsunebi-core", rev = "2394de7d9b0f25fd0be09dfa43de52f91299bc5a" }
+blake3 = "1.8"
+serde_json = "1"
+tempfile = "3"

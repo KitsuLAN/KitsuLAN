@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type {FrameToShell, ReleaseResult, ShellToFrame} from '@app/kitsulan/shell/FrameProtocol';
+import {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
+import {Channel, invoke} from '@tauri-apps/api/core';
+
+type Post = (slot: string, message: ShellToFrame) => void;
+
+class ShellReleases {
+	private current: {slot: string; id: string} | null = null;
+
+	private cancel(id: string) {
+		void invoke('cancel_release', {id}).catch(() => {});
+	}
+
+	retain(slots: Set<string>) {
+		if (this.current && !slots.has(this.current.slot)) this.cancel(this.current.id);
+	}
+
+	receive(slot: string, message: FrameToShell, post: Post, visible: boolean): boolean {
+		if (message.type === 'cancel-release') {
+			if (this.current?.slot === slot && this.current.id === message.id) this.cancel(message.id);
+			return true;
+		}
+		if (message.type !== 'download-release') return false;
+		const {id, base, hash, size, name, update, ru} = message;
+		const finish = (result: ReleaseResult) => post(slot, {type: 'release-result', id, result});
+		if (!nativeShell || !visible || this.current) {
+			finish(this.current ? 'busy' : 'failed');
+			return true;
+		}
+		this.current = {slot, id};
+		const progress = new Channel<number>();
+		progress.onmessage = (done) => post(slot, {type: 'release-progress', id, done});
+		void invoke<'full' | 'patch'>('download_release', {id, slot, input: {base, hash, size, name, update, ru}, progress})
+			.then(finish, (error: unknown) => {
+				switch (error) {
+					case 'cancelled':
+					case 'exists':
+					case 'busy':
+					case 'stale':
+					case 'integrity':
+						finish(error);
+						break;
+					default:
+						finish('failed');
+				}
+			})
+			.finally(() => {
+				this.current = null;
+			});
+		return true;
+	}
+}
+
+export default new ShellReleases();

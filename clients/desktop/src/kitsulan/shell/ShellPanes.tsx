@@ -74,7 +74,7 @@ function ShellFrame({
 			accountKey: slot.accountKey,
 			instanceUrl: slot.instanceUrl,
 			// Оболочка Tauri: сочетания вне фокуса окно получает через неё (Ш7в).
-			...(nativeShell && {nativeShortcuts: true}),
+			...(nativeShell && {nativeShortcuts: true, nativeReleases: true}),
 		}),
 		src: startPath,
 	}));

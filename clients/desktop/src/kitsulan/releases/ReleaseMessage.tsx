@@ -17,6 +17,8 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import ReleaseDownloads from '@app/kitsulan/downloads/ReleaseDownloads';
+import {DownloadMode} from '@app/kitsulan/releases/DownloadMode';
 import Downloads from '@app/kitsulan/downloads/Downloads';
 import {DOWNLOAD_FAILED, DOWNLOAD_STARTED} from '@app/kitsulan/downloads/LargeDownload';
 import {blake3Hex} from '@app/kitsulan/files/Blake3';
@@ -33,6 +35,15 @@ import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
 import {connectErrorText} from '@app/kitsulan/ErrorTexts';
 
+const NATIVE_RESULTS = {
+	full: msg`Full file saved`,
+	patch: msg`Updated file saved using a patch`,
+	exists: msg`Choose a new file name. Existing files are never replaced.`,
+	stale: msg`The selected file is already current or changed during the download.`,
+	integrity: msg`Verification failed. No file was saved.`,
+	busy: msg`Another release download is running.`,
+	failed: msg`Could not save this file. Try standard download.`,
+};
 const SUPERSEDED = msg({
 	message: 'Replaced by a newer version',
 	comment: 'Badge on a release version card (KitsuLAN): a newer version was published; this one is no longer kept pinned.',
@@ -126,6 +137,17 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 	};
 
 	const download = (file: ManifestFile, from: Loaded) => {
+		if (ReleaseDownloads.mode !== 'standard') {
+			void ReleaseDownloads.start({
+				base: from.base, hash: file.blake3, size: file.size, name: baseName(file.path),
+				ru: i18n.locale.startsWith('ru'),
+			}).then((result) => {
+				if (result === 'cancelled') return;
+				const notify = result === 'patch' || result === 'full' ? ToastCommands.success : ToastCommands.error;
+				notify(i18n._(NATIVE_RESULTS[result]));
+			});
+			return;
+		}
 		const mirrors = [from.base, ...from.others].filter((base) => base !== currentFilesUrl());
 		Downloads.startPublic({hex: file.blake3, size: file.size, name: baseName(file.path), mirrors})
 			.then((outcome) => outcome === 'started' && ToastCommands.success(i18n._(DOWNLOAD_STARTED)))
@@ -191,27 +213,34 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 			)}
 			{live && open && failed && <div className={styles.error}>{i18n._(MANIFEST_FAILED)}</div>}
 			{live && open && loaded !== null && (
-				<ul className={styles.fileList}>
-					{loaded.files.map((file) => (
-						<li key={file.path} className={styles.fileRow}>
-							<span className={styles.filePath} title={file.path}>
-								{file.path}
-							</span>
-							<span className={styles.fileSize}>
-								{formatFileSize(locale, file.size)}{' '}
-								{Downloads.canDownloadPublic(file.size) ? (
-									<button type="button" className={styles.link} onClick={() => download(file, loaded)}>
-										{i18n._(DOWNLOAD)}
-									</button>
-								) : (
-									<a className={styles.link} href={`${loaded.base}/v1/public/${file.blake3}`} download={baseName(file.path)}>
-										{i18n._(DOWNLOAD)}
-									</a>
-								)}
-							</span>
-						</li>
-					))}
-				</ul>
+				<>
+					<DownloadMode />
+					<ul className={styles.fileList}>
+						{loaded.files.map((file) => (
+							<li key={file.path} className={styles.fileRow}>
+								<span className={styles.filePath} title={file.path}>
+									{file.path}
+								</span>
+								<span className={styles.fileSize}>
+									{formatFileSize(locale, file.size)}{' '}
+									{ReleaseDownloads.mode !== 'standard' && (file.size <= 0 || file.size > 16 * 1024 ** 3) ? (
+										<button type="button" className={styles.link} onClick={() => ReleaseDownloads.select('standard')}>
+											<Trans>Use standard download</Trans>
+										</button>
+									) : ReleaseDownloads.mode !== 'standard' || Downloads.canDownloadPublic(file.size) ? (
+										<button type="button" className={styles.link} onClick={() => download(file, loaded)}>
+											{i18n._(DOWNLOAD)}
+										</button>
+									) : (
+										<a className={styles.link} href={`${loaded.base}/v1/public/${file.blake3}`} download={baseName(file.path)}>
+											{i18n._(DOWNLOAD)}
+										</a>
+									)}
+								</span>
+							</li>
+						))}
+					</ul>
+				</>
 			)}
 		</div>
 	);

@@ -9,6 +9,7 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {Popout} from '@app/features/ui/popover/PopoverPopout';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import ReleaseDownloads from '@app/kitsulan/downloads/ReleaseDownloads';
 import Downloads, {type DownloadItem} from '@app/kitsulan/downloads/Downloads';
 import styles from '@app/kitsulan/downloads/Downloads.module.css';
 import type {I18n, MessageDescriptor} from '@lingui/core';
@@ -169,11 +170,39 @@ const Row = observer(({item}: {item: DownloadItem}) => {
 	);
 });
 
+const ReleaseRow = observer(() => {
+	const {i18n} = useLingui();
+	const item = ReleaseDownloads.active;
+	if (!item) return null;
+	const locale = getFormattingLocale();
+	const label = i18n._(msg`Cancel release download`);
+	return (
+		<div className={styles.item}>
+			<span className={styles.name} title={item.name}>{item.name}</span>
+			<div className={styles.actions}>
+				<button type="button" className={styles.action} disabled={item.cancelling}
+					title={label} aria-label={label} onClick={ReleaseDownloads.cancel}>
+					<XIcon size={16} />
+				</button>
+			</div>
+			<div className={styles.bar}>
+				<div className={styles.barFill} style={{width: `${100 * item.done / item.size}%`}} />
+			</div>
+			<span className={styles.status}>
+				{item.cancelling ? i18n._(msg`Cancelling download…`) :
+					item.done === item.size ? i18n._(msg`Verifying file…`) :
+					i18n._(PROGRESS, {done: formatFileSize(locale, item.done), total: formatFileSize(locale, item.size)})}
+			</span>
+		</div>
+	);
+});
+
 const Panel = observer(() => {
 	const {i18n} = useLingui();
 	return (
 		<div className={styles.panel} role="dialog" aria-label={i18n._(DOWNLOADS)} data-flx="kitsulan.downloads.panel">
 			<div className={styles.title}>{i18n._(DOWNLOADS)}</div>
+			<ReleaseRow />
 			{Downloads.list.map((item) => (
 				<Row key={item.meta.hex} item={item} />
 			))}
@@ -189,11 +218,12 @@ interface DownloadsButtonProps {
 export const DownloadsButton = observer(({buttonClass, iconClass}: DownloadsButtonProps) => {
 	const {i18n} = useLingui();
 	useEffect(() => Downloads.load(), []);
-	if (Downloads.items.size === 0) return null;
+	const native = ReleaseDownloads.active;
+	if (!native && Downloads.items.size === 0) return null;
 
 	const active = Downloads.list.filter((item) => item.state === 'running' || item.state === 'waiting');
-	const total = active.reduce((sum, item) => sum + item.meta.size, 0);
-	const done = active.reduce((sum, item) => sum + item.verified, 0);
+	const total = active.reduce((sum, item) => sum + item.meta.size, native?.size ?? 0);
+	const done = active.reduce((sum, item) => sum + item.verified, native?.done ?? 0);
 
 	return (
 		<Popout
@@ -211,8 +241,8 @@ export const DownloadsButton = observer(({buttonClass, iconClass}: DownloadsButt
 					aria-label={i18n._(DOWNLOADS)}
 					data-flx="kitsulan.downloads.button"
 				>
-					<DownloadSimpleIcon className={iconClass} weight={active.length > 0 ? 'bold' : 'regular'} />
-					{active.length > 0 && (
+					<DownloadSimpleIcon className={iconClass} weight={(native !== null || active.length > 0) ? 'bold' : 'regular'} />
+					{(native !== null || active.length > 0) && (
 						<span className={styles.meter}>
 							<span
 								className={styles.meterFill}

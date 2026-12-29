@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Opt-in public delivery experiment. Requires the disposable Mix build and the Rust binaries."""
+import argparse
+import http.client
+import http.server
+import json
+import os
+from pathlib import Path
+import random
+import statistics
+import subprocess
+import tempfile
+import threading
+import time
+
+HERE = Path(__file__).resolve().parent
+LOCAL = "127.0.0.1"
+M = 1 << 20
+
+
+class Relay(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        srv = self.server
+        assert self.path.startswith("/v1/public/") and "Authorization" not in self.headers
+        kind = "patch" if "/knd1/" in self.path else "catalog" if "/updates/" in self.path else "data"
+        origin = http.client.HTTPConnection(LOCAL, srv.port, timeout=30)
+        try:
+            headers = {"Range": self.headers["Range"]} if "Range" in self.headers else {}
+            origin.request("GET", self.path, headers=headers)
+            response = origin.getresponse()
+            body = response.read()
+        finally:
+            origin.close()
+        if srv.mode == "corrupt" and kind == "patch":
+            body = body[:-1] + bytes([body[-1] ^ 1])
+        srv.requests.append((kind, response.status, len(body)))
+        self.send_response_only(response.status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        start = time.monotonic()
+        for offset in range(0, len(body), 65536):
+            block = body[offset:offset+65536]
+            if srv.speed:
+                due = start + (offset+len(block))*8/(srv.speed*1_000_000)
+                time.sleep(max(0, due-time.monotonic()))
+            self.wfile.write(block)
+
+
+def measure(srv, folder, binary, roots, mode, speed, count):
+    srv.requests, srv.mode, srv.speed = [], mode, speed
+    args = [binary, f"http://{LOCAL}:{srv.server_port}", *roots, mode, str(speed), str(count)]
+    row = json.loads(subprocess.check_output(args, cwd=folder, timeout=60))
+    kinds = [k for k, _, _ in srv.requests]
+    row["responses"] = len(kinds)
+    row["body_bytes"] = sum(n for _, _, n in srv.requests)
+    print(json.dumps(row), flush=True)
+    assert all(code in (200, 206) for _, code, _ in srv.requests)
+    assert row["body_bytes"] == row["charged"] <= row["budget"]
+    assert row["replans"] == int(mode == "gone")
+    expected = {"budget": [], "corrupt": [], "writer": [1]}.get(mode, list(range(count)))
+    assert row["published"] == expected
+    assert kinds.count("catalog") == int(mode != "full")
+    if mode == "budget":
+        assert kinds == ["catalog"]
+    elif mode == "gone":
+        assert row["routes"] == ["Knd1", "Verified"] and "patch" not in kinds
+    elif mode in ("knd1", "writer", "corrupt"):
+        assert row["routes"] == ["Knd1"]
+    if row["routes"] == ["Knd1"]:
+        assert kinds == ["catalog", "patch"]
+    if mode in ("auto", "full", "calibrated"):
+        assert row["routes"] in (["Knd1"], ["Verified"])
+    if mode == "full":
+        assert row["routes"] == ["Verified"]
+    return row
+
+
+def experiment(folder, binary, srv, roots):
+    rows = []
+    for speed in (0, 100):
+        modes = ["full", "knd1", "auto"]
+        for _ in range(3):
+            for mode in modes:
+                rows.append(measure(srv, folder, binary, roots, mode, speed, 1))
+            modes = modes[1:] + modes[:1]
+    for mode in ("full", "knd1", "auto", "gone", "corrupt", "writer", "budget"):
+        row = measure(srv, folder, binary, roots, mode, 100, 2)
+        if mode in ("full", "knd1", "auto"):
+            one = next(r for r in rows if r["mode"] == mode and r["mbps"] == 100)
+            assert row["body_bytes"] == one["body_bytes"] and row["responses"] == one["responses"]
+        rows.append(row)
+    for speed in (0, 100):
+        for mode in ("full", "knd1", "auto"):
+            group = [r for r in rows if r["mode"] == mode and r["mbps"] == speed and r["consumers"] == 1]
+            print(speed, mode, statistics.median(r["total_us"] for r in group)/1000, "ms")
+    for _ in range(3):
+        rows.append(measure(srv, folder, binary, roots, "calibrated", 0, 1))
+    return rows
+
+
+def main():
+    if not __debug__:
+        raise SystemExit("Run without -O")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tauri", action="store_true")
+    tauri = parser.parse_args().tauri
+    root = Path(os.environ["PILOT_TMP"]).resolve()
+    binary = root/"target/release/kitsulan-routed-pilot"
+    worker = root/"sdk/http/target/release/kn-update-worker"
+    assert worker.is_file() and (tauri or binary.is_file())
+    with tempfile.TemporaryDirectory(dir=root) as work, http.server.HTTPServer((LOCAL, 0), Relay) as srv:
+        folder = Path(work)
+        rng = random.Random(307)
+        old = rng.randbytes(16*M)
+        (folder/"old").write_bytes(old)
+        (folder/"new").write_bytes(old[:4*M]+rng.randbytes(65536)+old[4*M:])
+        env = {k:v for k,v in os.environ.items() if not k.startswith(("KITSULAN_", "KITSUNEBI_"))}
+        env.update(MIX_ENV="test", PILOT_DIR=work, PILOT_WORKER=str(worker))
+        proc = subprocess.Popen(["mix","run","--no-start","--no-compile",str(HERE/"node.exs")],
+                                env=env, cwd=root/"node", text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        try:
+            for line in proc.stdout:
+                if line.startswith("READY "):
+                    _, port, *roots = line.split()
+                    break
+                print(line.rstrip())
+            else:
+                raise RuntimeError("Node startup failed")
+            srv.port = int(port)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                if tauri:
+                    for mode in ("auto", "corrupt"):
+                        srv.requests, srv.mode, srv.speed = [], mode, 0
+                        subprocess.run(
+                            ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
+                             "releases::tests::public_node", "--", "--ignored", "--exact"],
+                            cwd=HERE.parents[2]/"clients", check=True,
+                            env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
+                        kinds = [kind for kind, _, _ in srv.requests]
+                        assert "patch" in kinds and ("data" in kinds) == (mode == "auto")
+                        print(mode, len(kinds), "responses")
+                else:
+                    rows = experiment(folder,binary,srv,roots)
+            finally:
+                srv.shutdown()
+        finally:
+            proc.stdin.close()
+            try:
+                proc.wait(15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        assert proc.returncode == 0
+    if tauri:
+        return
+    (root/"summary.json").write_text(json.dumps(rows, indent=2)+"\n")
+
+
+if __name__ == "__main__":
+    main()

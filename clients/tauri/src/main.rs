@@ -8,6 +8,7 @@
 
 mod discovery;
 mod passkey;
+mod releases;
 mod shortcuts;
 
 use std::sync::Arc;
@@ -138,9 +139,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(Engine::new())
+        .manage(releases::Downloads::default())
         .manage(passkey::Bridge::default())
         .invoke_handler(tauri::generate_handler![
             discovery::instance_srv,
+            releases::download_release,
+            releases::cancel_release,
             shortcuts_listen,
             shortcuts_sync,
             shortcuts_set_paused,

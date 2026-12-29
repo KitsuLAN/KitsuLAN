@@ -4,6 +4,8 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "instance_srv",
+            "download_release",
+            "cancel_release",
             "shortcuts_listen",
             "shortcuts_sync",
             "shortcuts_set_paused",

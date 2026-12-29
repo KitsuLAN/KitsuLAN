@@ -41654,3 +41654,71 @@ msgstr "Вместо Fluxer Sans используется шрифт интер�
 #: src/features/channel/components/embeds/attachments/AttachmentGridItem.tsx
 msgid "{count, plural, one {# more image} other {# more images}}"
 msgstr "{count, plural, one {Ещё # изображение} few {Ещё # изображения} many {Ещё # изображений} other {Ещё # изображения}}"
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Release downloads on this device"
+msgstr "Загрузка релизов на этом устройстве"
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Standard download"
+msgstr "Обычная загрузка"
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Save full file"
+msgstr "Скачать файл целиком"
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Update from an existing file"
+msgstr "Обновить из предыдущей копии"
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Choose a previous copy. KitsuLAN will compare a patch with a full download and save a new file."
+msgstr "Выберите предыдущую копию. KitsuLAN сравнит патч с полной загрузкой и сохранит новый файл."
+
+#: src/kitsulan/releases/DownloadMode.tsx
+msgid "Direct connection without a proxy. Use standard download for mirrors or files over 16 GiB."
+msgstr "Прямое подключение без прокси. Для зеркал и файлов больше 16 ГиБ используйте обычную загрузку."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Full file saved"
+msgstr "Файл скачан целиком"
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Updated file saved using a patch"
+msgstr "Файл обновлён с помощью патча"
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Choose a new file name. Existing files are never replaced."
+msgstr "Выберите новое имя. Существующие файлы не перезаписываются."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "The selected file is already current or changed during the download."
+msgstr "Выбранный файл уже актуален или изменился во время загрузки."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Verification failed. No file was saved."
+msgstr "Проверка не пройдена. Файл не сохранён."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Another release download is running."
+msgstr "Уже идёт загрузка другого релиза."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Could not save this file. Try standard download."
+msgstr "Не удалось сохранить файл. Попробуйте обычную загрузку."
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Use standard download"
+msgstr "Перейти к обычной загрузке"
+
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Cancel release download"
+msgstr "Отменить загрузку релиза"
+
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Cancelling download…"
+msgstr "Отмена загрузки…"
+
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Verifying file…"
+msgstr "Проверка файла…"

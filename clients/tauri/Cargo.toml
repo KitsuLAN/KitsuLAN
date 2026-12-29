@@ -16,6 +16,10 @@ serde = { version = "1", features = ["derive"] }
 # Мост WebAuthn (Р331): браузер — системный, ответ — на одноразовый адрес 127.0.0.1.
 tauri-plugin-opener = "=2.7.3"
 serde_json = "1"
+rfd = "0.15"
+blake3 = "1.8"
+tempfile = "3"
+kitsunebi-http.workspace = true
 base64 = "0.22"
 url = "2"
 getrandom = "0.3"
@@ -31,3 +35,7 @@ kitsulan-windows-input-hook = { path = "../native/windows-input-hook" }
 [features]
 # Сборка с клиентом в бандле (`cargo tauri build`); без неё окно открывает dev-сервер.
 custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+# Только пример public_release использует планировщик групп с функцией bittorrent.
+kitsunebi-http = { workspace = true, features = ["bittorrent"] }

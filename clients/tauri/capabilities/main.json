@@ -6,6 +6,8 @@
   "permissions": [
     "core:default",
     "allow-instance-srv",
+    "allow-download-release",
+    "allow-cancel-release",
     "allow-shortcuts-listen",
     "allow-shortcuts-sync",
     "allow-shortcuts-set-paused",
