@@ -118,15 +118,17 @@ def create_fixture():
     uploaded = request(field(ticket, "upload_url"), payload, field(ticket, "passport"), "PUT")
     digest = json.loads(uploaded)["blake3"]
     binary = "".join("\\%03o" % b for b in bytes.fromhex(digest))
-    rpc("message", "SendMessage", channel + ' content:"alpha hello" '
-        f'attachments{{file_name:"hello.txt" blake3:"{binary}"}}', guest)
-    denied(lambda: rpc("message", "GetAttachmentTicket", channel, admin), 404)
-    return guest, channel, digest, payload, private + [
+    sent = rpc("message", "SendMessage", channel + ' content:"alpha hello" '
+               f'attachments{{file_name:"hello.txt" blake3:"{binary}"}}', guest)
+    attachment = channel + f' message_id:{field(sent, "message_id")} blake3:"{binary}"'
+    denied(lambda: rpc("message", "GetAttachmentTicket", attachment, admin), 404)
+    denied(lambda: rpc("message", "GetAttachmentTicket", channel, guest), 400)
+    return guest, channel, attachment, digest, payload, private + [
         guest, invite, field(ticket, "passport"), "alpha hello", "hello.txt", "a2-private-marker",
     ]
 
 
-def verify(guest, channel, digest, payload, private):
+def verify(guest, channel, attachment, digest, payload, private):
     denied(lambda: request("/admin/login"))
     denied(lambda: request("/admin/live/websocket"))
     denied(lambda: request("/admin/a2-private-marker?ticket=a2-private-marker"))
@@ -149,7 +151,7 @@ def verify(guest, channel, digest, payload, private):
     assert len(request(asset)) > 500 and len(request("/sw.js")) > 500
     history = rpc("message", "GetHistory", channel, guest)
     assert "alpha hello" in history and "hello.txt" in history
-    ticket = rpc("message", "GetAttachmentTicket", channel, guest)
+    ticket = rpc("message", "GetAttachmentTicket", attachment, guest)
     query = urlencode({"passport": field(ticket, "passport")})
     assert request(field(ticket, "blob_url") + "/" + digest + "?" + query) == payload
     logs = sp.check_output(COMPOSE + ["logs", "--no-color"], text=True)
