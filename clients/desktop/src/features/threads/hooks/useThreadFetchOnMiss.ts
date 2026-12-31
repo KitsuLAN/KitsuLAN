@@ -9,6 +9,7 @@ export function useThreadFetchOnMiss(guildId: string | undefined, channelId: str
 	const key = active ? `${guildId}:${channelId}` : null;
 	const [settledKey, setSettledKey] = useState<string | null>(null);
 	useEffect(() => {
+		setSettledKey(null);
 		if (key == null || guildId == null || channelId == null) return;
 		let cancelled = false;
 		void ensureThreadLoaded(guildId, channelId).finally(() => {

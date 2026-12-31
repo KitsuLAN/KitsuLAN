@@ -31,6 +31,7 @@ import Permission from '@app/features/permissions/state/Permission';
 import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
 import {useLocation, useParams} from '@app/features/platform/components/router/RouterReact';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
+import {useThreadFetchOnMiss} from '@app/features/threads/hooks/useThreadFetchOnMiss';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as NagbarCommands from '@app/features/ui/commands/NagbarCommands';
@@ -367,6 +368,12 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	const guildUnavailable = guildId && (unavailableGuilds.has(guildId) || guild?.unavailable);
 	const viewLive = Accounts.isViewLive;
 	const guildNotFound = viewLive && !guildUnavailable && !guild;
+	// В READY нет публичных веток, в которые участник ещё не вступил.
+	const missingChannel = channelId && !Channels.getChannel(channelId) ? channelId : undefined;
+	const threadLookupPending = useThreadFetchOnMiss(
+		viewLive && guild && !guildUnavailable ? guildId : undefined,
+		missingChannel,
+	);
 	const firstAccessibleTextChannel = useMemo(() => {
 		if (!guild) return null;
 		for (const ch of channels) {
@@ -450,7 +457,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		}
 	}, [nagbarCount]);
 	useEffect(() => {
-		if (!viewLive || !guild || !channelId || guildUnavailable) return;
+		if (!viewLive || !guild || !channelId || guildUnavailable || threadLookupPending) return;
 		const currentChannel = Channels.getChannel(channelId);
 		const currentPath = Navigation.pathname;
 		const expectedPath = Routes.guildChannel(guildId, channelId);
@@ -459,7 +466,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 				Navigation.navigateToGuild(guildId, firstAccessibleTextChannel.id, undefined, 'replace');
 			}
 		}
-	}, [viewLive, guild, guildId, channelId, firstAccessibleTextChannel, guildUnavailable]);
+	}, [viewLive, guild, guildId, channelId, firstAccessibleTextChannel, guildUnavailable, threadLookupPending]);
 	const guildNagbars = (
 		<>
 			{showGuildPreviewNagbar && guild && (
@@ -505,7 +512,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 							className={clsx(styles.guildMainContent, styles.guildMainContentFullscreen)}
 							data-flx="app.guild-layout.guild-main-content.fullscreen"
 						>
-							{children}
+							{threadLookupPending ? null : children}
 						</div>
 					</div>
 				</div>
@@ -601,7 +608,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 					>
 						<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--3">
-							{children}
+							{threadLookupPending ? null : children}
 						</div>
 					</div>
 				)}
@@ -655,7 +662,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 			</TopNagbarContext.Provider>
 		);
 	}
-	if (channelId && !Channels.getChannel(channelId) && !firstAccessibleTextChannel) {
+	if (missingChannel && !threadLookupPending && !firstAccessibleTextChannel) {
 		return (
 			<TopNagbarContext.Provider value={nagbarContextValue}>
 				<div
@@ -717,7 +724,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 						<GuildNavbar guild={guild!} data-flx="app.guild-layout.guild-navbar--3" />
 					</RegionSlot>
 					<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--8">
-						{children}
+						{threadLookupPending ? null : children}
 					</div>
 				</div>
 			</div>

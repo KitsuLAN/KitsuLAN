@@ -10,6 +10,7 @@ import {ensureThreadLoaded} from '@app/features/threads/commands/ThreadCommands'
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import ThreadPanel from '@app/features/threads/state/ThreadPanel';
 import Notification from '@app/features/ui/state/Notification';
+import {ME} from '@fluxer/constants/src/AppConstants';
 import {reaction} from 'mobx';
 
 const logger = new Logger('NavigationSideEffects');
@@ -25,7 +26,13 @@ class NavigationSideEffects {
 		this.disposer = reaction(
 			() => ({
 				guildId: Navigation.guildId,
-				channelId: Navigation.channelId,
+				// Переход к сообщению требует привязки канала к сообществу.
+				// Для ветки вне READY она появится после GetThread.
+				channelId:
+					Navigation.messageId && Navigation.guildId && Navigation.guildId !== ME &&
+					Navigation.channelId && !Channels.getChannel(Navigation.channelId)
+						? null
+						: Navigation.channelId,
 				messageId: Navigation.messageId,
 				threadId: Navigation.threadId,
 				threadMessageId: Navigation.threadMessageId,
