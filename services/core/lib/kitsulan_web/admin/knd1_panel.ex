@@ -25,6 +25,23 @@ defmodule KitsulanWeb.Admin.Knd1Panel do
         <.data_field label={t(:knd1_potential)}>{size_text(stats["potential_bytes"])}</.data_field>
         <.data_field label={t(:knd1_queue)}>{t(:knd1_load, active: if(@config["running"], do: 1, else: 0), waiting: @config["queued"])}</.data_field>
       </dl>
+      <div :if={is_map(stats["usage"])} id="knd1-usage" class="mt-3">
+        <% usage = stats["usage"] %>
+        <dl class="flex flex-col gap-2">
+          <.data_field label={t(:knd1_downloads)}>{usage["downloads"]}</.data_field>
+          <.data_field label={t(:knd1_saved_payload)}>{size_text(usage["saved_payload_bytes"])}</.data_field>
+          <.data_field label={t(:knd1_generation)}>{t(:knd1_duration, ms: usage["generation_ms"])}</.data_field>
+        </dl>
+        <p class="mt-2 text-sm text-neutral-500">{t(:knd1_usage_hint)}</p>
+      </div>
+      <details :if={@config["mode"] == "source" and is_integer(@config["bases"])} id="knd1-policy" class="mt-3 text-sm">
+        <summary class="cursor-pointer">{t(:knd1_policy)}</summary>
+        <dl class="mt-2 flex flex-col gap-2">
+          <.data_field label={t(:knd1_bases)}>{@config["bases"]}</.data_field>
+          <.data_field label={t(:knd1_evict)}>{if @config["evict"], do: t(:yes), else: t(:no)}</.data_field>
+          <.data_field label={t(:knd1_price)}>{if @config["bytes_per_ms"] == 0, do: t(:knd1_free), else: @config["bytes_per_ms"]}</.data_field>
+        </dl>
+      </details>
       <details :if={is_map(stats["results"]) and stats["results"] != %{}} class="mt-3 text-sm">
         <summary class="cursor-pointer">{t(:knd1_results)}</summary>
         <dl class="mt-2 flex flex-col gap-2">
@@ -43,6 +60,7 @@ defmodule KitsulanWeb.Admin.Knd1Panel do
         <% !is_list(@jobs) -> %>{t(:node_unavailable)}
         <% true -> %>
           <p class="mt-2 text-sm text-neutral-500">{if @jobs == [], do: t(:knd1_empty), else: t(:knd1_progress)}</p>
+          <p :if={@jobs != [] and is_integer(@config["bases"]) and @config["bases"] > 1} class="mt-2 text-sm text-neutral-500">{t(:knd1_many)}</p>
           <article :for={job <- @jobs} id={"knd1-job-#{job["id"]}"} class="mt-3 rounded-lg border border-neutral-200 p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <strong class="break-all">{job["name"]} · №{job["seq"]}</strong>

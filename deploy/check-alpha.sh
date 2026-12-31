@@ -7,6 +7,9 @@ docker compose -f deploy/compose.yaml config --environment | awk -F= '
   function reject(key) { print "Недопустимая настройка " key > "/dev/stderr"; failed=1 }
   /^KITSULAN_GROUP_DM_LIMIT=/ && ($2 !~ /^[0-9]+$/ || $2 < 3 || $2 > 50) { reject($1) }
   /^KITSULAN_KND1=/ && (NF != 2 || $2 !~ /^(on|off)$/) { reject($1) }
+  /^KITSUNEBI_UPDATE_BASES=/ && (NF != 2 || $2 !~ /^[1-8]$/) { reject($1) }
+  /^KITSUNEBI_UPDATE_EVICT=/ && (NF != 2 || $2 !~ /^[01]$/) { reject($1) }
+  /^KITSUNEBI_UPDATE_BYTES_PER_MS=/ && (NF != 2 || $2 !~ /^[0-9]+$/) { reject($1) }
   /^KITSULAN_MEDIA_FILTER=/ && $2 !~ /^(off|normal|strict)$/ { reject($1) }
   /^KITSULAN_RESOURCE_PROFILE=/ && $2 !~ /^(alpha|standard)$/ { reject($1) }
   /^KITSUNEBI_DISK_RESERVE_BYTES=/ && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) { reject($1) }

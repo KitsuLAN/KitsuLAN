@@ -165,10 +165,21 @@ def check_configuration():
         args = config["services"]["kitsunebi"]["build"]["args"]
         assert args["KITSUNEBI_KND1"] == mode
         assert args["KITSUNEBI_SDK_REVISION"] == versions.LIB["revision"]
+        policy = config["services"]["kitsunebi"]["environment"]
+        assert [policy["KITSUNEBI_UPDATE_" + key] for key in ("BASES", "EVICT", "BYTES_PER_MS")] == ["1", "0", "0"]
+    options = dict(KITSUNEBI_UPDATE_BASES="8", KITSUNEBI_UPDATE_EVICT="1", KITSUNEBI_UPDATE_BYTES_PER_MS="128")
+    env = {**os.environ, **options}
+    sp.run(["deploy/check-alpha.sh"], env=env, check=True)
+    config = json.loads(sp.check_output(COMPOSE + ["config", "--format", "json"], env=env))
+    assert options.items() <= config["services"]["kitsunebi"]["environment"].items()
     for key, value in (("KITSULAN_DB_PASSWORD", "kitsulan"),
                        ("KITSULAN_DB_APP_PASSWORD", "kitsulan_app"),
                        ("KITSULAN_PRIVACY", "unknown"),
                        ("KITSULAN_KND1", "unknown"),
+                       ("KITSUNEBI_UPDATE_BASES", "0"),
+                       ("KITSUNEBI_UPDATE_BASES", "9"),
+                       ("KITSUNEBI_UPDATE_EVICT", "on"),
+                       ("KITSUNEBI_UPDATE_BYTES_PER_MS", "-1"),
                        ("KITSULAN_RESOURCE_PROFILE", "unknown"),
                        ("KITSUNEBI_DISK_RESERVE_BYTES", "0"),
                        ("KITSULAN_ADMIN_ALLOW", "0.0.0.0/0"),

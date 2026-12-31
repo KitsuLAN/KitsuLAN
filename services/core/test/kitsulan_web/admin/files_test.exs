@@ -569,12 +569,16 @@ defmodule KitsulanWeb.Admin.FilesTest do
 
     extra = %{
       cache_limit: 1024,
+      bases: 3,
+      evict: true,
+      bytes_per_ms: 128,
       running: true,
       queued: 3,
       statistics: %{
         patches: 1,
         cache_bytes: 256,
         potential_bytes: 4096,
+        usage: %{downloads: 7, saved_payload_bytes: 768, generation_ms: 321},
         results: %{generated: %{count: 1, elapsed_ms: 158}}
       }
     }
@@ -589,8 +593,12 @@ defmodule KitsulanWeb.Admin.FilesTest do
 
     Agent.update(:fake_node, &Map.merge(&1, %{jobs: jobs, extra: extra}))
     {:ok, view, _} = live(conn, ~p"/admin/files")
-    assert render_async(view) =~ "158 мс"
+    assert render_async(view, 1_000) =~ "158 мс"
     assert has_element?(view, "#knd1-stats", "256 Б")
+    assert has_element?(view, "#knd1-usage", "768 Б")
+    assert has_element?(view, "#knd1-usage", "321 мс")
+    assert has_element?(view, "#knd1-policy", "128")
+    assert has_element?(view, "#knd1-jobs", "все сравнения")
     assert has_element?(view, "#knd1-job-3", "Не удалось составить план")
     assert has_element?(view, "#knd1-job-4", "Готовые патчи используются повторно")
     assert has_element?(view, "#knd1-job-3 [phx-value-action=generate]")
@@ -600,13 +608,24 @@ defmodule KitsulanWeb.Admin.FilesTest do
 
     for {id, action} <- [{1, "generate"}, {2, "cancel"}, {3, "retry"}] do
       view |> element("#knd1-job-#{id} [phx-value-action=#{action}]") |> render_click()
-      assert render_async(view) =~ "Узел принял команду"
+      assert render_async(view, 1_000) =~ "Узел принял команду"
 
       assert [%{source: :panel, target_id: ^id}] =
                Audit.entries(:instance, kind: "files.knd1_#{action}")
     end
 
     refute Agent.get(:fake_node, &Map.has_key?(&1, :automatic))
+  end
+
+  test "KND1: прежняя статистика без политики и счётчиков выдачи", %{conn: conn} do
+    fake_node()
+    extra = %{cache_limit: 1024, statistics: %{patches: 1, cache_bytes: 256, potential_bytes: 512}}
+    Agent.update(:fake_node, &Map.put(&1, :extra, extra))
+    {:ok, view, _} = live(conn, ~p"/admin/files")
+    render_async(view, 1_000)
+    assert has_element?(view, "#knd1-stats", "256 Б")
+    refute has_element?(view, "#knd1-policy")
+    refute has_element?(view, "#knd1-usage")
   end
 
   test "KND1: зеркало, подмена задания и устаревшая команда", %{conn: conn} do
@@ -622,18 +641,18 @@ defmodule KitsulanWeb.Admin.FilesTest do
     )
 
     {:ok, view, _} = live(conn, ~p"/admin/files")
-    render_async(view)
+    render_async(view, 1_000)
     refute has_element?(view, "#knd1-job-9 button")
 
     for {id, action} <- [{"9", "retry"}, {"10", "cancel"}, {"8", "generate"}, {"8", "other"}] do
       render_click(view, "knd1_job", %{"id" => id, "action" => action})
-      render_async(view)
+      render_async(view, 1_000)
     end
 
     assert [] == Agent.get(:fake_node, &Enum.filter(&1.calls, fn call -> is_tuple(call) end))
     Agent.update(:fake_node, &Map.put(&1, :jobs, [job(11, "available")]))
     view |> element("#knd1-job-8 button") |> render_click()
-    assert render_async(view) =~ "Состояние задания"
+    assert render_async(view, 1_000) =~ "Состояние задания"
     assert has_element?(view, "#knd1-job-11")
     assert {8, "cancel"} in Agent.get(:fake_node, & &1.calls)
     assert [] == Audit.entries(:instance, kind: "files.knd1_cancel")
@@ -644,20 +663,20 @@ defmodule KitsulanWeb.Admin.FilesTest do
     jobs = Enum.map(1..100, &job(&1, "done")) ++ [job(101, "pending")]
     Agent.update(:fake_node, &Map.put(&1, :jobs, jobs))
     {:ok, view, _} = live(conn, ~p"/admin/files")
-    render_async(view)
+    render_async(view, 1_000)
     refute has_element?(view, "#knd1-job-101")
     view |> element("#knd1-jobs [phx-value-dir=next]") |> render_click()
-    render_async(view)
+    render_async(view, 1_000)
     assert has_element?(view, "#knd1-job-101 [phx-value-action=cancel]")
     Agent.update(:fake_node, &Map.put(&1, :jobs, [job(1, "done"), job(101, "done")]))
     ref = :sys.get_state(view.pid).socket.assigns.poll
     assert is_reference(ref)
     send(view.pid, {:timeout, ref, :knd1})
-    render_async(view)
+    render_async(view, 1_000)
     assert has_element?(view, "#knd1-job-101 [phx-value-action=generate]")
     assert is_nil(:sys.get_state(view.pid).socket.assigns.poll)
     view |> element("#knd1-jobs [phx-value-dir=back]") |> render_click()
-    render_async(view)
+    render_async(view, 1_000)
     assert has_element?(view, "#knd1-job-1")
   end
 
@@ -665,7 +684,7 @@ defmodule KitsulanWeb.Admin.FilesTest do
     fake_node()
     public = Kitsulan.Instance.settings().public_files
     {:ok, view, _} = live(conn, ~p"/admin/files")
-    render_async(view)
+    render_async(view, 1_000)
     assert has_element?(view, "#node-knd1")
     refute has_element?(view, "#knd1-jobs")
     refute has_element?(view, "#knd1-stats")
@@ -695,7 +714,7 @@ defmodule KitsulanWeb.Admin.FilesTest do
         ] do
       Agent.update(:fake_node, &Map.merge(&1, %{mode: mode, worker: worker}))
       {:ok, view, _} = live(conn, ~p"/admin/files")
-      assert render_async(view) =~ hint
+      assert render_async(view, 1_000) =~ hint
       refute has_element?(view, "#node-knd1")
       assert has_element?(view, "#node-budget")
       render_submit(view, "save_knd1", %{"automatic" => "true"})
