@@ -54,11 +54,16 @@ test('native transfer requires opt-in and only its owner receives progress or ca
 	shell.receive('b', {type: 'cancel-release', id}, assert.fail, true);
 	assert.equal(calls.length, 1);
 	downloads.cancel();
-	assert.deepEqual(calls[1], {cmd: 'cancel_release', args: {id}});
+	assert.deepEqual(calls[1], {cmd: 'cancel_release', args: {id, keepPartial: false}});
 	finish('cancelled');
 	assert.equal(await result, 'cancelled');
 	assert.equal(downloads.active, null);
 	assert.equal(globalThis.receive, null);
+	const interrupted = downloads.start(file);
+	window.dispatchEvent(new Event('pagehide'));
+	assert.deepEqual(calls[3], {cmd: 'cancel_release', args: {id: calls[2].args.id, keepPartial: true}});
+	finish('cancelled');
+	assert.equal(await interrupted, 'cancelled');
 });
 
 test('completion releases the slot before a follow-up download starts', async () => {

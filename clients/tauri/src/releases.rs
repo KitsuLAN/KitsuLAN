@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Public release downloads only. The WebView never chooses or receives a local path.
+mod partial;
 use kitsunebi_http::{
     Access, Client, Error, InstallOptions,
     queue::InstallQueue,
@@ -8,11 +9,12 @@ use kitsunebi_http::{
         *,
     },
 };
+use partial::Partial;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashMap},
     fs::{self, File},
-    io::{Read, Write},
+    io::Read,
     path::Path,
     sync::Mutex,
     time::{Duration, Instant},
@@ -59,7 +61,7 @@ impl Speeds {
 
 #[derive(Default)]
 pub(crate) struct Downloads {
-    active: Mutex<Option<(String, Cancellation)>>,
+    active: Mutex<Option<(String, Cancellation, Cancellation)>>,
     speeds: Mutex<Speeds>,
 }
 
@@ -132,7 +134,40 @@ struct Receipt {
 }
 
 impl Transfer<'_> {
-    fn run(&self, mut progress: impl FnMut(u64)) -> Result<Receipt, Error> {
+    #[cfg(test)]
+    fn run(&self, progress: impl FnMut(u64)) -> Result<Receipt, Error> {
+        let dir = tempfile::tempdir()?;
+        let cache = Partial::open(dir.path(), "test", self.base, self.root, self.size)?;
+        self.transfer(&cache, 0, progress)
+    }
+
+    // Losing the WebView interrupts the transfer, but unlike an explicit
+    // cancel it must leave the last verified checkpoint available.
+    fn download(
+        &self,
+        cache: &Partial,
+        offset: u64,
+        preserve: &Cancellation,
+        mut progress: impl FnMut(u64) -> bool,
+    ) -> Result<Receipt, Error> {
+        let result = self.transfer(cache, offset, |done| {
+            if !progress(done) {
+                preserve.cancel();
+                self.cancel.cancel();
+            }
+        });
+        if result.is_err() && self.cancel.cancelled() && !preserve.cancelled() {
+            cache.clear()?;
+        }
+        result
+    }
+
+    fn transfer(
+        &self,
+        cache: &Partial,
+        offset: u64,
+        mut progress: impl FnMut(u64),
+    ) -> Result<Receipt, Error> {
         if self.cancel.cancelled() {
             return Err(Error::Cancelled);
         }
@@ -141,7 +176,10 @@ impl Transfer<'_> {
             return Err(Error::Invalid);
         }
         let folder = self.dest.parent().ok_or(Error::Invalid)?;
-        let mut output = tempfile::NamedTempFile::new_in(folder)?;
+        let mut output = cache.writer(offset)?;
+        if offset > 0 {
+            progress(offset);
+        }
         let scratch = tempfile::tempdir_in(folder)?;
         let client = Client::new(self.base)?;
         let session = client.blob(self.root, size, Access::Public)?.session(0)?;
@@ -158,6 +196,11 @@ impl Transfer<'_> {
         };
         let queue = InstallQueue::new(1, MEMORY, 0)?;
         let exec = Executor::new(&queue, revision, [(target, &session)])?;
+        let prefix = [Verified {
+            target,
+            offset: 0,
+            len: offset,
+        }];
         let plan = plan(
             revision,
             &[Request {
@@ -170,7 +213,7 @@ impl Transfer<'_> {
             }],
             Coverage {
                 revision,
-                ranges: &[],
+                ranges: if offset > 0 { &prefix } else { &[] },
             },
         )?;
         let mut policy = Policy {
@@ -221,7 +264,7 @@ impl Transfer<'_> {
             return Err(Error::Cancelled);
         }
         let mut report = RoutedReport::default();
-        let mut written = 0;
+        let mut written = offset;
         let mut last = Instant::now();
         let started = Instant::now();
         exec.execute_routed(
@@ -238,7 +281,7 @@ impl Transfer<'_> {
                 if slice.offset != written {
                     return Err(Error::Integrity);
                 }
-                output.write_all(bytes)?;
+                output.push(bytes)?;
                 written += bytes.len() as u64;
                 if last.elapsed() >= Duration::from_millis(150) || written == size {
                     progress(written);
@@ -252,23 +295,15 @@ impl Transfer<'_> {
         if self.cancel.cancelled() {
             return Err(Error::Cancelled);
         }
-        if status.error.is_some()
-            || status.delivered != size
-            || digest(output.path(), self.cancel)? != (self.root, size)
-        {
+        if status.error.is_some() || status.delivered != size - offset || written != size {
             return Err(Error::Integrity);
         }
         let patch = report
             .choices
             .last()
             .is_some_and(|q| q.source == Some(Source::Knd1));
-        output.as_file().sync_all()?;
-        if self.cancel.cancelled() {
-            return Err(Error::Cancelled);
-        }
-        output
-            .persist_noclobber(self.dest)
-            .map_err(|e| Error::Io(e.error))?;
+        output.finish()?;
+        cache.publish(self.dest, self.cancel, self.root, size)?;
         Ok(Receipt { patch, elapsed })
     }
 }
@@ -277,8 +312,10 @@ fn choose_and_run(
     input: Download,
     slot: String,
     token: Cancellation,
+    preserve: Cancellation,
     channel: Channel<u64>,
     state: &Downloads,
+    dir: &Path,
 ) -> Result<&'static str, &'static str> {
     let base = endpoint(&input.base).map_err(|_| "invalid")?;
     let root = *blake3::Hash::from_hex(&input.hash)
@@ -314,7 +351,51 @@ fn choose_and_run(
     {
         return Err("cancelled");
     }
-    let previous = if input.update {
+    let cache = Partial::open(dir, &slot, &base, root, input.size).map_err(|_| "failed")?;
+    let mut offset = match cache.prefix(input.size, &token) {
+        Ok(n) => n,
+        Err(Error::Cancelled) => {
+            if !preserve.cancelled() {
+                cache.clear().map_err(|_| "failed")?;
+            }
+            return Err("cancelled");
+        }
+        Err(_) => return Err("failed"),
+    };
+    if offset > 0 {
+        let (resume, restart, cancel) = if ru {
+            ("Продолжить", "Начать заново", "Отмена")
+        } else {
+            ("Resume", "Start over", "Cancel")
+        };
+        let answer = rfd::MessageDialog::new()
+            .set_title("KitsuLAN")
+            .set_description(if ru {
+                format!(
+                    "Проверено {offset} из {} байт. Можно скачать остаток без выбора старой копии.",
+                    input.size
+                )
+            } else {
+                format!(
+                    "{offset} of {} bytes verified. Resume without selecting the old copy?",
+                    input.size
+                )
+            })
+            .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
+                resume.into(),
+                restart.into(),
+                cancel.into(),
+            ))
+            .show();
+        use rfd::MessageDialogResult::*;
+        if answer == No || answer == Custom(restart.into()) {
+            cache.clear().map_err(|_| "failed")?;
+            offset = 0;
+        } else if answer != Yes && answer != Custom(resume.into()) {
+            return Err("cancelled");
+        }
+    }
+    let previous = if input.update && offset == 0 {
         Some(
             rfd::FileDialog::new()
                 .set_title(if ru {
@@ -367,24 +448,19 @@ fn choose_and_run(
         rate,
         cancel: &token,
     };
-    let receipt = task
-        .run(|done| {
-            if channel.send(done).is_err() {
-                token.cancel();
+    let result = task.download(&cache, offset, &preserve, |done| channel.send(done).is_ok());
+    let receipt = result.map_err(|err| {
+        if token.cancelled() {
+            "cancelled"
+        } else {
+            match err {
+                Error::Stale => "stale",
+                Error::Integrity => "integrity",
+                _ => "failed",
             }
-        })
-        .map_err(|err| {
-            if token.cancelled() {
-                "cancelled"
-            } else {
-                match err {
-                    Error::Stale => "stale",
-                    Error::Integrity => "integrity",
-                    _ => "failed",
-                }
-            }
-        })?;
-    if !receipt.patch {
+        }
+    })?;
+    if !receipt.patch && offset == 0 {
         state
             .speeds
             .lock()
@@ -405,16 +481,30 @@ pub(crate) async fn download_release(
     use tauri::Manager;
     let state = app.state::<Downloads>();
     let token = Cancellation::default();
+    let preserve = Cancellation::default();
     {
         let mut active = state.active.lock().unwrap();
         if active.is_some() {
             return Err("busy");
         }
-        *active = Some((id, token.clone()));
+        *active = Some((id, token.clone(), preserve.clone()));
     }
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        choose_and_run(input, slot, token, progress, &handle.state::<Downloads>())
+        let dir = handle
+            .path()
+            .app_cache_dir()
+            .map_err(|_| "failed")?
+            .join("public-releases-v1");
+        choose_and_run(
+            input,
+            slot,
+            token,
+            preserve,
+            progress,
+            &handle.state::<Downloads>(),
+            &dir,
+        )
     })
     .await;
     *state.active.lock().unwrap() = None;
@@ -422,10 +512,13 @@ pub(crate) async fn download_release(
 }
 
 #[tauri::command]
-pub(crate) fn cancel_release(state: State<'_, Downloads>, id: String) {
-    if let Some((active, token)) = state.active.lock().unwrap().as_ref()
+pub(crate) fn cancel_release(state: State<'_, Downloads>, id: String, keep_partial: Option<bool>) {
+    if let Some((active, token, preserve)) = state.active.lock().unwrap().as_ref()
         && *active == id
     {
+        if keep_partial == Some(true) && !token.cancelled() {
+            preserve.cancel();
+        }
         token.cancel();
     }
 }
@@ -489,7 +582,48 @@ mod tests {
             rate: COLD,
             cancel: &cancel,
         };
-        if std::env::var("PILOT_MODE").unwrap() == "corrupt" {
+        let preserve = Cancellation::default();
+        let mode = std::env::var("PILOT_MODE").unwrap();
+        if matches!(mode.as_str(), "interrupt" | "resume" | "cancel") {
+            task.previous = None;
+            let cache = Partial::open(&Path::new(&dir).join("restart"), "pilot", &base, root, size)
+                .unwrap();
+            let offset = cache.prefix(size, &cancel).unwrap();
+            if mode == "resume" {
+                assert!(offset >= MIB);
+                let mut first = None;
+                task.download(&cache, offset, &preserve, |done| {
+                    first.get_or_insert(done);
+                    true
+                })
+                .unwrap();
+                assert_eq!(first, Some(offset));
+                assert_eq!(fs::read(&dest).unwrap(), fs::read(&new).unwrap());
+                assert_eq!(cache.prefix(size, &cancel).unwrap(), 0);
+            } else {
+                assert_eq!(offset, 0);
+                let result = task.download(&cache, offset, &preserve, |done| {
+                    if done < 4 * MIB {
+                        return true;
+                    }
+                    if mode == "interrupt" {
+                        preserve.cancel();
+                    }
+                    cancel.cancel();
+                    true
+                });
+                assert!(result.is_err() && cancel.cancelled() && !dest.exists());
+                let saved = cache.prefix(size, &Cancellation::default()).unwrap();
+                if mode == "interrupt" {
+                    assert!(saved >= 4 * MIB)
+                } else {
+                    assert_eq!(saved, 0)
+                }
+                fs::write(Path::new(&dir).join("saved-length"), saved.to_string()).unwrap();
+            }
+            return;
+        }
+        if mode == "corrupt" {
             assert!(task.run(|_| {}).is_err());
             assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
             return;

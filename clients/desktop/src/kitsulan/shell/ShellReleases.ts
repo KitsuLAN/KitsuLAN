@@ -8,17 +8,17 @@ type Post = (slot: string, message: ShellToFrame) => void;
 class ShellReleases {
 	private current: {slot: string; id: string} | null = null;
 
-	private cancel(id: string) {
-		void invoke('cancel_release', {id}).catch(() => {});
+	private cancel(id: string, keepPartial = false) {
+		void invoke('cancel_release', {id, keepPartial}).catch(() => {});
 	}
 
 	retain(slots: Set<string>) {
-		if (this.current && !slots.has(this.current.slot)) this.cancel(this.current.id);
+		if (this.current && !slots.has(this.current.slot)) this.cancel(this.current.id, true);
 	}
 
 	receive(slot: string, message: FrameToShell, post: Post, visible: boolean): boolean {
 		if (message.type === 'cancel-release') {
-			if (this.current?.slot === slot && this.current.id === message.id) this.cancel(message.id);
+			if (this.current?.slot === slot && this.current.id === message.id) this.cancel(message.id, message.keepPartial === true);
 			return true;
 		}
 		if (message.type !== 'download-release') return false;

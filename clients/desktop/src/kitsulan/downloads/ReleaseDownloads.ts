@@ -33,7 +33,7 @@ class ReleaseDownloads {
 		window.addEventListener('storage', (event) => {
 			if (event.key === key || event.key === null) runInAction(() => {this.mode = parse(event.newValue);});
 		});
-		window.addEventListener('pagehide', this.cancel);
+		window.addEventListener('pagehide', () => this.stop(true));
 	}
 
 	select(value: string) {
@@ -46,9 +46,13 @@ class ReleaseDownloads {
 	}
 
 	cancel() {
+		this.stop(false);
+	}
+
+	private stop(keepPartial: boolean) {
 		if (!this.active || this.active.cancelling) return;
 		this.active.cancelling = true;
-		postToShell({type: 'cancel-release', id: this.active.id});
+		postToShell({type: 'cancel-release', id: this.active.id, keepPartial});
 	}
 
 	start(file: FileRequest): Promise<ReleaseResult> {

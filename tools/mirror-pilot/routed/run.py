@@ -102,7 +102,7 @@ def experiment(folder, binary, srv, roots):
 
 
 def check_tauri(srv, env):
-    for mode in ("auto", "corrupt"):
+    for mode in ("auto", "corrupt", "cancel", "interrupt", "resume"):
         srv.requests, srv.mode, srv.speed = [], mode, 0
         subprocess.run(
             ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
@@ -110,6 +110,15 @@ def check_tauri(srv, env):
             cwd=HERE.parents[2]/"clients", check=True,
             env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
         kinds = [kind for kind, _, _ in srv.requests]
+        if mode in ("cancel", "interrupt", "resume"):
+            assert kinds and set(kinds) == {"data"}
+            if mode == "resume":
+                saved = int((Path(env["PILOT_DIR"])/"saved-length").read_text())
+                received = sum(n for _, _, n in srv.requests)
+                remaining = 16*M + 65536 - saved
+                assert remaining <= received < remaining + M//2, (saved, received)
+                print("resume", saved, received, flush=True)
+            continue
         assert "patch" in kinds and ("data" in kinds) == (mode == "auto")
         assert all(code in (200, 206) for _, code, _ in srv.requests)
         print(mode, [(k, n) for k, _, n in srv.requests if k != "data"], flush=True)

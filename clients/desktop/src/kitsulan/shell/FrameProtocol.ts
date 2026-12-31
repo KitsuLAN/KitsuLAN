@@ -19,7 +19,7 @@ export type ReleaseResult = 'full' | 'patch' | 'cancelled' | 'busy' | 'exists' |
 export type FrameToShell =
 	| {readonly type: 'download-release'; readonly id: string; readonly base: string; readonly hash: string;
 			readonly size: number; readonly name: string; readonly update: boolean; readonly ru: boolean}
-	| {readonly type: 'cancel-release'; readonly id: string}
+	| {readonly type: 'cancel-release'; readonly id: string; readonly keepPartial?: boolean}
 	/** Кто вошёл в окне: аккаунт и инстанс (имя, значок) — для значка в колонке и для перезапуска. */
 	| {
 			readonly type: 'identity';
