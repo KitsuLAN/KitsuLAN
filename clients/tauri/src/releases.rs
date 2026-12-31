@@ -308,7 +308,9 @@ impl Transfer<'_> {
             install = if versions.is_empty() {
                 session.plan_install(options, None, Some((id, path)), None, active)?
             } else {
-                session.plan_chain(options, id, path, &versions, None, active)?
+                let journal = cache.journal(revision.installation, id, &versions)?;
+                session
+                    .plan_chain_resumable(&journal, target, options, id, path, &versions, active)?
             };
             let estimate = install.estimate();
             policy.paid_metadata = estimate.metadata_bytes;
@@ -424,7 +426,8 @@ fn choose_and_run(
         }
         Err(_) => return Err("failed"),
     };
-    if offset > 0 {
+    let saved_chain = input.update && offset == 0 && cache.has_chain().map_err(|_| "failed")?;
+    if offset > 0 || saved_chain {
         let (resume, restart, cancel) = if ru {
             ("Продолжить", "Начать заново", "Отмена")
         } else {
@@ -432,7 +435,13 @@ fn choose_and_run(
         };
         let answer = rfd::MessageDialog::new()
             .set_title("KitsuLAN")
-            .set_description(if ru {
+            .set_description(if saved_chain {
+                if ru {
+                    "Найдена промежуточная версия. Выберите ту же исходную копию. Клиент проверит сохранённые данные и заново выберет маршрут.".to_string()
+                } else {
+                    "An intermediate version was found. Select the same original file to verify the checkpoint and plan the remaining download.".to_string()
+                }
+            } else if ru {
                 format!(
                     "Проверено {offset} из {} байт. Можно скачать остаток без выбора старой копии.",
                     input.size
@@ -665,15 +674,42 @@ mod tests {
                 manifests: vec![fs::read_to_string(Path::new(&dir).join("manifest")).unwrap()],
             };
             task.history = Some(&history);
-            let result = task.run(|_| {});
-            if mode == "chain-corrupt" {
+            let cache = Partial::open(
+                &Path::new(&dir).join("checkpoints"),
+                "pilot",
+                &base,
+                task.root,
+                task.size,
+            )
+            .unwrap();
+            assert_eq!(
+                cache.has_chain().unwrap(),
+                matches!(
+                    mode.as_str(),
+                    "chain-resume" | "chain-damaged" | "chain-restart" | "chain-cancel"
+                )
+            );
+            if mode == "chain-restart" {
+                cache.clear().unwrap();
+            }
+            if mode == "chain-cancel" {
+                cancel.cancel();
+            }
+            let result = task.download(&cache, 0, &preserve, |_| true);
+            if mode == "chain-cancel" {
+                assert!(matches!(result, Err(Error::Cancelled)));
+                assert!(!cache.has_chain().unwrap());
+                assert!(!dest.exists());
+            } else if mode == "chain-corrupt" {
                 assert!(result.is_err());
+                assert!(cache.has_chain().unwrap());
                 assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
             } else {
-                assert_eq!(result.unwrap().patch, mode == "chain");
+                assert_eq!(result.unwrap().patch, mode != "chain-other-path");
+                assert!(!cache.has_chain().unwrap());
                 assert_eq!(fs::read(&dest).unwrap(), fs::read(third).unwrap());
             }
-            assert_eq!(initial, digest(&old, &cancel).unwrap());
+            assert_eq!(initial, digest(&old, &Cancellation::default()).unwrap());
             return;
         }
         if matches!(mode.as_str(), "interrupt" | "resume" | "cancel") {

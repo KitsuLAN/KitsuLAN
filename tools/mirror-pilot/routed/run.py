@@ -107,8 +107,16 @@ def experiment(folder, binary, srv, roots):
 def check_tauri(srv, env):
     modes = ["auto", "corrupt", "cancel", "interrupt", "resume"]
     if (Path(env["PILOT_DIR"])/"third").exists():
-        modes += ["chain", "chain-corrupt", "chain-other-path"]
+        modes += ["chain", "chain-other-path", "chain-corrupt", "chain-resume",
+                  "chain-corrupt", "chain-damaged", "chain-corrupt", "chain-restart",
+                  "chain-corrupt", "chain-cancel"]
     for mode in modes:
+        if mode == "chain-damaged":
+            checkpoint, = (Path(env["PILOT_DIR"])/"checkpoints").glob("*.chain/*.part")
+            with checkpoint.open("r+b") as f:
+                byte = f.read(1)[0]
+                f.seek(0)
+                f.write(bytes([byte ^ 1]))
         srv.requests, srv.mode, srv.speed = [], mode, 0
         subprocess.run(
             ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
@@ -118,12 +126,16 @@ def check_tauri(srv, env):
         kinds = [kind for kind, _, _ in srv.requests]
         if mode.startswith("chain"):
             print(mode, srv.requests[:7], flush=True)
+            if mode == "chain-cancel":
+                assert not kinds
+                continue
             assert kinds.count("manifest") == 1
             assert ("catalog", 404) in [(k, code) for k, code, _ in srv.requests]
             if mode == "chain-other-path":
                 assert "data" in kinds and "patch" not in kinds
             else:
-                assert kinds.count("patch") == 2 and "data" not in kinds
+                assert kinds.count("patch") == (1 if mode == "chain-resume" else 2)
+                assert "data" not in kinds
             continue
         if mode in ("cancel", "interrupt", "resume"):
             assert kinds and set(kinds) == {"data"}

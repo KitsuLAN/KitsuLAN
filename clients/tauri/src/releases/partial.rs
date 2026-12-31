@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Only contiguous, verified output from execute_routed. The destination and
-//! the user's previous file never enter the cache or cross the IPC boundary.
-use super::{Cancellation, Error, MIB};
+//! Verified output prefixes and separate SDK checkpoints for intermediate
+//! versions. Local source and destination paths never cross the IPC boundary.
+use super::{Cancellation, Error, Journal, MIB};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Seek, Write},
@@ -48,7 +48,89 @@ impl Partial {
         })
     }
 
+    // Keep the secret outside the SDK journal. The cache lease protects both
+    // files and the journal for the lifetime of the transfer.
+    fn chain_dir(&self) -> PathBuf {
+        self.path.with_extension("chain")
+    }
+    fn chain_key(&self) -> PathBuf {
+        self.path.with_extension("key")
+    }
+
+    fn clear_chain(&self) -> Result<(), Error> {
+        for result in [
+            fs::remove_dir_all(self.chain_dir()),
+            fs::remove_file(self.chain_key()),
+        ] {
+            match result {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    pub fn has_chain(&self) -> Result<bool, Error> {
+        let dir = self.chain_dir();
+        if !dir.try_exists()? || !self.chain_key().try_exists()? {
+            return Ok(false);
+        }
+        if !dir.symlink_metadata()?.is_dir() || !self.chain_key().symlink_metadata()?.is_file() {
+            return Err(Error::Invalid);
+        }
+        for item in fs::read_dir(dir)? {
+            let item = item?;
+            if item.file_type()?.is_file()
+                && item.path().extension().is_some_and(|ext| ext == "part")
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    pub fn journal(
+        &self,
+        installation: u64,
+        original: ([u8; 32], u64),
+        versions: &[([u8; 32], u64)],
+    ) -> Result<Journal, Error> {
+        let mut identity = blake3::Hasher::new();
+        for (root, size) in std::iter::once(&original).chain(versions) {
+            identity.update(root);
+            identity.update(&size.to_le_bytes());
+        }
+        let binding = identity.finalize();
+        let mut record = [0; 64];
+        let path = self.chain_key();
+        if self.has_chain()? && path.metadata()?.len() == 64 {
+            File::open(&path)?.read_exact(&mut record)?;
+            if &record[..32] == binding.as_bytes() && record[32..] != [0; 32] {
+                return Journal::open_compact(
+                    &self.chain_dir(),
+                    installation,
+                    record[32..].try_into().unwrap(),
+                );
+            }
+        }
+        self.clear_chain()?;
+        let mut key = [0; 32];
+        getrandom::fill(&mut key).map_err(|_| Error::Invalid)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(path.parent().ok_or(Error::Invalid)?)?;
+        tmp.write_all(binding.as_bytes())?;
+        tmp.write_all(&key)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist_noclobber(path)
+            .map_err(|e| Error::Io(e.error))?;
+        Journal::open_compact(&self.chain_dir(), installation, key)
+    }
+
     pub fn clear(&self) -> Result<(), Error> {
+        self.clear_chain()?;
+        self.clear_prefix()
+    }
+
+    fn clear_prefix(&self) -> Result<(), Error> {
         for p in [&self.tags, &self.path] {
             match fs::remove_file(p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
@@ -91,7 +173,7 @@ impl Partial {
 
     pub fn writer(&self, offset: u64) -> Result<Writer, Error> {
         if offset == 0 {
-            self.clear()?;
+            self.clear_prefix()?;
         }
         let append = |path: &Path, len: u64| -> std::io::Result<File> {
             let mut f = OpenOptions::new()
@@ -191,6 +273,34 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chain_key_follows_the_original_and_ordered_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = Partial::open(dir.path(), "a", "host", [4; 32], 16).unwrap();
+        let versions = [([2; 32], 8), ([3; 32], 12)];
+        let original = ([1; 32], 4);
+        let open = |base, history: &[([u8; 32], u64)]| {
+            cache.journal(1, base, history).unwrap();
+            fs::read(cache.chain_key()).unwrap()
+        };
+        let first = open(original, &versions);
+        let marker = cache.chain_dir().join("test.part");
+        fs::write(&marker, b"checkpoint").unwrap();
+        cache.writer(0).unwrap();
+        assert_eq!(open(original, &versions), first);
+        assert!(marker.exists());
+        let next = open(original, &versions[1..]);
+        assert!(!marker.exists());
+        assert_ne!(&first[32..], &next[32..]);
+        fs::write(&marker, b"checkpoint").unwrap();
+        open(([5; 32], 4), &versions[1..]);
+        assert!(!marker.exists());
+        cache.clear().unwrap();
+        assert!(!cache.chain_dir().exists());
+        assert!(!cache.chain_key().exists());
+    }
+
     #[test]
     fn restart_rechecks_blocks_and_isolates_slots_and_origins() {
         let dir = tempfile::tempdir().unwrap();
