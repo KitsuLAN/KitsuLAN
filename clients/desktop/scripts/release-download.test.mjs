@@ -9,9 +9,14 @@ const mocks = new Map([
 	['@tauri-apps/api/core', 'export class Channel {} export const invoke = (...args) => globalThis.ipc(...args);'],
 	['@app/kitsulan/shell/FrameLink', `
 		export const frameBinding = {nativeReleases: true};
+		const listeners = new Set();
 		export const onShellMessage = listener => {
-			globalThis.receive = listener;
-			return () => {globalThis.receive = null;};
+			listeners.add(listener);
+			globalThis.receive = message => {for (const handle of [...listeners]) handle(message);};
+			return () => {
+				listeners.delete(listener);
+				if (!listeners.size) globalThis.receive = null;
+			};
 		};
 		export const postToShell = message => globalThis.post(message);
 	`],
@@ -115,23 +120,149 @@ test('source details stay local, stale events and account switches cannot repopu
     const first=calls[0];
     first.args.progress.onmessage(1024);
     first.args.details.onmessage(details);
-    assert.deepEqual(shell.snapshot().details,details);
-    assert.deepEqual(posted,[{type:'release-progress',id:file.id,done:1024}]);
+    assert.deepEqual(shell.snapshot()[0].details,details);
+    assert.deepEqual(posted,[{type:'release-running',id:file.id,running:true},{type:'release-progress',id:file.id,done:1024}]);
     first.resolve(['patch',{phase:'verify',sources:[],charged:33}]);
     await Promise.resolve();
-    assert.equal(shell.snapshot().details.charged,33);
-    assert.equal(shell.snapshot().done,file.size);
+    assert.equal(shell.snapshot()[0].details.charged,33);
+    assert.equal(shell.snapshot()[0].done,file.size);
     assert.deepEqual(posted.at(-1),{type:'release-result',id:file.id,result:'patch'});
     start();
     first.args.progress.onmessage(2048);
     first.args.details.onmessage(details);
-    assert.equal(shell.snapshot().done,0);
-    assert.equal(shell.snapshot().details.sources.length,0);
+    assert.equal(shell.snapshot()[0].done,0);
+    assert.equal(shell.snapshot()[0].details.sources.length,0);
     shell.retain(new Map([['a','account2']]));
-    assert.equal(shell.snapshot(),null);
-    assert.deepEqual(calls[2].args,{id:file.id,keepPartial:true});
+    assert.equal(shell.snapshot().length,0);
+    assert.deepEqual(calls[2].args,{id:calls[1].args.id,keepPartial:true});
     calls[1].resolve(['full',details]);
     await Promise.resolve();
-    assert.equal(shell.snapshot(),null);
-    assert.equal(posted.length,2);
+    assert.equal(shell.snapshot().length,0);
+    assert.equal(posted.length,4);
+});
+
+test('pause releases the transfer slot, priorities are stable, and stale callbacks cannot affect a resume', async () => {
+    const runs=[],controls=[],messages=[];
+    const details={phase:'origin',sources:[],charged:null};
+    globalThis.ipc=(cmd,args)=>{
+        if(cmd==='cancel_release'){controls.push(args);return Promise.resolve();}
+        return new Promise((resolve,reject)=>runs.push({args,resolve,reject}));
+    };
+    const add=(id,slot='a')=>shell.receive(slot,{type:'download-release',id,base:'https://files.test',hash:id.repeat(64),size:1024,name:id,ru:true,update:false},(_,m)=>messages.push(m),true);
+    const get=name=>shell.snapshot().find(p=>p.name===name);
+    const complete=async i=>{runs[i].resolve(['full',details]);await Promise.resolve()};
+    shell.setVisible(new Set(['a','b']));
+    add('1');add('2');add('3');add('4');add('5','b');
+    shell.priority(get('3').id,1);
+    shell.priority(get('4').id,1);
+    shell.priority(get('1').id,-1);
+    shell.pause(get('2').id);
+    assert.equal(runs.length,1);
+    runs[0].args.details.onmessage(details);
+    runs[0].args.progress.onmessage(120);
+    shell.pause(get('1').id);
+    assert.equal(get('1').status,'pausing');
+    assert.equal(controls[0].pause,true);
+    runs[0].reject('paused');
+    await Promise.resolve();
+    assert.equal(get('1').status,'paused');
+    assert.equal(runs[1].args.input.name,'3');
+    shell.setVisible(new Set(['a']));
+    shell.resume(get('1').id);
+    shell.stop(get('2').id);
+    assert.equal(controls.length,1);
+    await complete(1);
+    assert.equal(runs[2].args.input.name,'4');
+    await complete(2);
+    assert.equal(runs[3].args.id,runs[0].args.id);
+    assert.equal(runs[3].args.resume,true);
+    runs[0].args.progress.onmessage(500);
+    assert.equal(get('1').done,120);
+    await complete(3);
+    assert.equal(runs.length,4);
+    shell.setVisible(new Set(['b']));
+    assert.equal(runs[4].args.input.name,'5');
+    await complete(4);
+    assert.equal(messages.filter(m=>m.type==='release-result').length,5);
+    shell.retain(new Map());
+});
+
+test('cancelling a paused job removes its checkpoint without interrupting the next file', async () => {
+    const runs=[],controls=[];
+    globalThis.ipc=(cmd,args)=>{
+        if(cmd==='cancel_release'){controls.push(args);return Promise.resolve();}
+        return new Promise((resolve,reject)=>runs.push({args,resolve,reject}));
+    };
+    shell.setVisible(new Set(['a']));
+    for(const id of ['a','b'])shell.receive('a',{type:'download-release',id,base:'https://files.test',name:id,hash:id.repeat(64),size:42,ru:false,update:false},()=>{},true);
+    const first=runs[0];
+    first.args.details.onmessage({phase:'lan',sources:[],charged:null});
+    shell.pause(first.args.id);
+    first.reject('paused');
+    await Promise.resolve();
+    shell.stop(first.args.id);
+    await Promise.resolve();
+    assert.deepEqual(controls[1],{id:first.args.id,keepPartial:false});
+    assert.equal(runs.length,2);
+    assert.equal(shell.snapshot().find(p=>p.name==='b').status,'running');
+    runs[1].reject('cancelled');
+    await Promise.resolve();
+    shell.retain(new Map());
+});
+
+test('two files from one account keep separate promises across pause and resume', async () => {
+    shell.setVisible(new Set(['a']));
+    const runs=[];
+    const details={phase:'origin',sources:[],charged:null};
+    globalThis.ipc=(cmd,args)=>cmd==='cancel_release'?Promise.resolve():new Promise((resolve,reject)=>runs.push({args,resolve,reject}));
+    globalThis.post=message=>shell.receive('a',message,(_,reply)=>globalThis.receive(reply),true);
+    downloads.select('full');
+    const file={hash:'a'.repeat(64),base:'https://files.test',size:1024,name:'a',ru:true};
+    const first=downloads.start(file);
+    const second=downloads.start({...file,hash:'b'.repeat(64),name:'b'});
+    assert.equal(downloads.active.name,'a');
+    assert.equal(runs.length,1);
+    runs[0].args.details.onmessage(details);
+    shell.pause(runs[0].args.id);
+    runs[0].reject('paused');
+    await Promise.resolve();
+    assert.equal(downloads.active.name,'b');
+    assert.equal(downloads.has(file.base,file.hash),true);
+    shell.resume(runs[0].args.id);
+    runs[1].resolve(['full',details]);
+    assert.equal(await second,'full');
+    assert.equal(downloads.active.name,'a');
+    runs[2].args.progress.onmessage(512);
+    assert.equal(downloads.active.done,512);
+    runs[2].resolve(['full',details]);
+    assert.equal(await first,'full');
+    assert.equal(downloads.active,null);
+    assert.equal(globalThis.receive,null);
+    shell.retain(new Map());
+});
+
+test('queue is bounded, same-priority tasks stay FIFO and invisible accounts cannot start dialogs', async () => {
+    const runs=[],posted=[];
+    globalThis.ipc=(cmd,args)=>{
+        if(cmd==='cancel_release')return Promise.resolve();
+        return new Promise((resolve,reject)=>runs.push({args,resolve,reject}));
+    };
+    shell.setVisible(new Set(['a']));
+    for(let i=0;i<33;i++){
+        const id=String(i);
+        shell.receive('a',{type:'download-release',id,base:'https://files.test',name:id,hash:id.padStart(64,'0'),size:42,ru:false,update:false},(_,m)=>posted.push(m),true);
+    }
+    assert.equal(shell.snapshot().length,32);
+    assert.deepEqual(posted.at(-1),{type:'release-result',id:'32',result:'busy'});
+    shell.setVisible(new Set(['b']));
+    runs[0].reject('cancelled');
+    await Promise.resolve();
+    assert.equal(runs.length,1);
+    shell.setVisible(new Set(['a']));
+    assert.equal(runs[1].args.input.name,'1');
+    shell.retain(new Map());
+    runs[1].reject('cancelled');
+    await Promise.resolve();
+    assert.equal(shell.snapshot().length,0);
+    assert.equal(runs.length,2);
 });

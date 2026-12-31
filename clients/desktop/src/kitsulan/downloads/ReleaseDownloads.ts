@@ -21,7 +21,25 @@ export const nativeReleases = frameBinding?.nativeReleases === true;
 
 class ReleaseDownloads {
 	mode: Mode = 'standard';
-	active: {id: string; name: string; size: number; done: number; cancelling: boolean} | null = null;
+	private pending = new Map<
+		string,
+		{
+			id: string;
+			name: string;
+			size: number;
+			done: number;
+			cancelling: boolean;
+			base: string;
+			hash: string;
+			running: boolean;
+		}
+	>();
+	get active() {
+		return [...this.pending.values()].find((item) => item.running) ?? null;
+	}
+	has(base: string, hash: string) {
+		return [...this.pending.values()].some((item) => item.base === base && item.hash === hash);
+	}
 
 	constructor() {
 		makeAutoObservable(this, {}, {autoBind: true});
@@ -32,9 +50,14 @@ class ReleaseDownloads {
 			// Preferences remain in this window if storage is unavailable.
 		}
 		window.addEventListener('storage', (event) => {
-			if (event.key === key || event.key === null) runInAction(() => {this.mode = parse(event.newValue);});
+			if (event.key === key || event.key === null)
+				runInAction(() => {
+					this.mode = parse(event.newValue);
+				});
 		});
-		window.addEventListener('pagehide', () => this.stop(true));
+		window.addEventListener('pagehide', () => {
+			for (const id of this.pending.keys()) postToShell({type: 'cancel-release', id, keepPartial: true});
+		});
 	}
 
 	select(value: string) {
@@ -58,13 +81,34 @@ class ReleaseDownloads {
 
 	start(file: FileRequest): Promise<ReleaseResult> {
 		if (!nativeReleases || this.mode === 'standard') return Promise.resolve('failed');
-		if (this.active) return Promise.resolve('busy');
+		if (this.has(file.base, file.hash)) return Promise.resolve('busy');
 		const id = crypto.randomUUID();
-		this.active = {id, name: file.name, size: file.size, done: 0, cancelling: false};
+		this.pending.set(id, {
+			id,
+			name: file.name,
+			size: file.size,
+			base: file.base,
+			hash: file.hash,
+			done: 0,
+			cancelling: false,
+			running: false,
+		});
 		return new Promise((resolve) => {
 			const unsubscribe = onShellMessage((message) => {
-				if (message.type !== 'release-result' && message.type !== 'release-progress') return;
+				if (
+					message.type !== 'release-result' &&
+					message.type !== 'release-progress' &&
+					message.type !== 'release-running'
+				)
+					return;
 				if (message.id !== id) return;
+				if (message.type === 'release-running') {
+					runInAction(() => {
+						const item = this.pending.get(id);
+						if (item) item.running = message.running;
+					});
+					return;
+				}
 				if (message.type === 'release-progress') {
 					runInAction(() => {
 						if (this.active?.id === id) this.active.done = message.done;
@@ -72,7 +116,9 @@ class ReleaseDownloads {
 					return;
 				}
 				unsubscribe();
-				runInAction(() => {this.active = null;});
+				runInAction(() => {
+					this.pending.delete(id);
+				});
 				resolve(message.result);
 			});
 			postToShell({...file, type: 'download-release', id, update: this.mode === 'auto'});

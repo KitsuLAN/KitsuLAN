@@ -11,8 +11,9 @@ type Details = {
 	charged: number | null;
 };
 
+type Request = Extract<FrameToShell, {type: 'download-release'}>;
+type Status = 'queued' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'finished';
 type Panel = {
-	identity: string;
 	slot: string;
 	id: string;
 	name: string;
@@ -21,11 +22,26 @@ type Panel = {
 	ru: boolean;
 	details: Details;
 	result: ReleaseResult | null;
-	cancelling: boolean;
+	status: Status;
+	priority: number;
 };
+type Job = {
+	panel: Panel;
+	request: Request;
+	post: Post;
+	identity: string;
+	checkpoint: boolean;
+	removed: boolean;
+	keep: boolean;
+};
+const emptyDetails = (): Details => ({phase: 'waiting', sources: [], charged: null});
+const byPriority = (a: Job, b: Job) => b.panel.priority - a.panel.priority;
 
 class ShellReleases {
-	private panel: Panel | null = null;
+	private jobs: Job[] = [];
+	private current: Job | null = null;
+	private visible: Set<string> | null = null;
+	private panels: Panel[] = [];
 	private listeners = new Set<() => void>();
 	subscribe = (listener: () => void) => {
 		this.listeners.add(listener);
@@ -33,113 +49,232 @@ class ShellReleases {
 			this.listeners.delete(listener);
 		};
 	};
-	snapshot = () => this.panel;
-	private show(panel: Panel | null) {
-		this.panel = panel;
+	snapshot = () => this.panels;
+	private publish() {
+		this.panels = this.jobs
+			.filter((j) => !j.removed)
+			.sort(byPriority)
+			.map((j) => ({...j.panel}));
 		for (const listener of this.listeners) listener();
 	}
-	dismiss() {
-		if (!this.current) this.show(null);
+	private find(id: string) {
+		return this.jobs.find((j) => j.panel.id === id && !j.removed);
 	}
-	stop() {
-		if (this.current && this.panel && !this.panel.cancelling) {
-			this.show({...this.panel, cancelling: true});
-			this.cancel(this.current.id);
+	private forget(job: Job) {
+		job.removed = true;
+		this.jobs = this.jobs.filter((j) => j !== job);
+	}
+	dismiss(id: string) {
+		const job = this.find(id);
+		if (job?.panel.status === 'finished') {
+			this.forget(job);
+			this.publish();
 		}
 	}
-
-	private current: {slot: string; id: string} | null = null;
-
-	private cancel(id: string, keepPartial = false) {
-		const owner = this.current;
-		void invoke('cancel_release', {id, keepPartial}).catch(() => {
-			if (this.current === owner && this.panel) this.show({...this.panel, cancelling: false});
-		});
+	priority(id: string, priority: number) {
+		const job = this.find(id);
+		if (!job || ![-1, 0, 1].includes(priority)) return;
+		job.panel.priority = priority;
+		this.publish();
 	}
-
+	pause(id: string) {
+		const job = this.find(id);
+		if (!job) return;
+		if (job.panel.status === 'queued') {
+			job.panel.status = 'paused';
+			this.publish();
+		} else if (job.panel.status === 'running' && !['waiting', 'verify'].includes(job.panel.details.phase)) {
+			job.panel.status = 'pausing';
+			this.publish();
+			void invoke('cancel_release', {id, pause: true}).catch(() => {
+				if (this.current === job && job.panel.status === 'pausing') {
+					job.panel.status = 'running';
+					this.publish();
+				}
+			});
+		}
+	}
+	resume(id: string) {
+		const job = this.find(id);
+		if (job?.panel.status !== 'paused') return;
+		job.panel.status = 'queued';
+		this.pump();
+	}
+	stop(id: string) {
+		const job = this.find(id);
+		if (job) this.cancel(job, false);
+	}
+	private cancel(job: Job, keepPartial: boolean) {
+		const panel = job.panel;
+		if (panel.status === 'finished' || panel.status === 'cancelling') return;
+		job.keep = keepPartial;
+		if (panel.status === 'pausing') {
+			panel.status = 'cancelling';
+			this.publish();
+			return;
+		}
+		panel.status = 'cancelling';
+		if (job !== this.current && !job.checkpoint) {
+			this.finish(job, 'cancelled');
+			return;
+		}
+		const discardCheckpoint = job !== this.current;
+		this.publish();
+		void invoke('cancel_release', {id: panel.id, keepPartial}).then(
+			() => {
+				if (discardCheckpoint && !job.removed) this.finish(job, 'cancelled');
+			},
+			() => {
+				if (discardCheckpoint && !job.removed && panel.status === 'cancelling') {
+					panel.status = 'paused';
+					this.publish();
+				} else if (this.current === job && !job.removed) {
+					panel.status = 'running';
+					this.publish();
+				}
+			},
+		);
+	}
 	retain(identities: Map<string, string>) {
-		if (this.panel && identities.get(this.panel.slot) !== this.panel.identity) {
-			this.show(null);
-			if (this.current) this.cancel(this.current.id, true);
-		}
+		const stale = this.jobs.filter((job) => identities.get(job.panel.slot) !== job.identity);
+		for (const job of stale) this.forget(job);
+		for (const job of stale) this.cancel(job, true);
+		this.publish();
 	}
-
+	setVisible(slots: Set<string>) {
+		this.visible = slots;
+		this.pump();
+	}
 	receive(slot: string, message: FrameToShell, post: Post, visible: boolean, identity = ''): boolean {
 		if (message.type === 'cancel-release') {
-			if (this.current?.slot === slot && this.current.id === message.id)
-				this.cancel(message.id, message.keepPartial === true);
+			const job = this.jobs.find(
+				(j) => j.panel.slot === slot && j.request.id === message.id && j.identity === identity,
+			);
+			if (job) this.cancel(job, message.keepPartial === true);
 			return true;
 		}
 		if (message.type !== 'download-release') return false;
-		const {id, base, hash, size, name, update, ru} = message;
-		const reply = (result: ReleaseResult) => post(slot, {type: 'release-result', id, result});
-		if (!nativeShell || !visible || this.current) {
-			reply(this.current ? 'busy' : 'failed');
+		const {id, base, hash, size, name, ru} = message;
+		const pending = this.jobs.filter((j) => j.panel.status !== 'finished');
+		const duplicate = pending.some(
+			(j) => j.panel.slot === slot && (j.request.id === id || (j.request.base === base && j.request.hash === hash)),
+		);
+		if (!nativeShell || !visible || duplicate || pending.length >= 32) {
+			post(slot, {type: 'release-result', id, result: !nativeShell || !visible ? 'failed' : 'busy'});
 			return true;
 		}
-		const owner = {slot, id};
-		this.current = owner;
-		this.show({
+		for (const job of this.jobs) if (job.panel.slot === slot && job.panel.status === 'finished') this.forget(job);
+		// The frame's request ID never grants access to a native paused selection.
+		this.jobs.push({
 			identity,
-			slot,
-			id,
-			name,
-			size,
-			ru,
-			done: 0,
-			result: null,
-			cancelling: false,
-			details: {phase: 'waiting', sources: [], charged: null},
+			request: message,
+			post,
+			checkpoint: false,
+			removed: false,
+			keep: false,
+			panel: {
+				slot,
+				id: crypto.randomUUID(),
+				name,
+				size,
+				ru,
+				done: 0,
+				result: null,
+				status: 'queued',
+				priority: 0,
+				details: emptyDetails(),
+			},
 		});
-		const finish = (result: ReleaseResult, summary?: Details) => {
-			if (this.current !== owner) return;
-			this.current = null;
-			if (!this.panel) return;
-			this.show({
-				...this.panel,
-				result,
-				details: summary ?? this.panel.details,
-				done: summary ? size : this.panel.done,
-				cancelling: false,
-			});
-			reply(result);
-		};
+		this.pump();
+		return true;
+	}
+	private finish(job: Job, result: ReleaseResult, summary?: Details) {
+		if (job === this.current) this.current = null;
+		if (!job.removed) {
+			const {slot} = job.panel;
+			for (const other of this.jobs)
+				if (other.panel.slot === slot && other.panel.status === 'finished') this.forget(other);
+			job.panel.status = 'finished';
+			job.panel.result = result;
+			if (summary) {
+				job.panel.details = summary;
+				job.panel.done = job.panel.size;
+			}
+			job.post(slot, {type: 'release-result', id: job.request.id, result});
+		}
+		this.pump();
+	}
+	private pump() {
+		if (!this.current) {
+			const next = this.jobs
+				.filter((j) => j.panel.status === 'queued' && (!this.visible || this.visible.has(j.panel.slot)))
+				.sort(byPriority)[0];
+			if (next) this.launch(next);
+		}
+		this.publish();
+	}
+	private launch(job: Job) {
+		this.current = job;
+		const {slot, id} = job.panel;
+		const {base, hash, name, size, update, ru, history} = job.request;
+		const resume = job.checkpoint;
+		job.checkpoint = false;
+		job.panel.status = 'running';
+		const initial = emptyDetails();
+		job.panel.details = initial;
+		job.post(slot, {type: 'release-running', id: job.request.id, running: true});
+		let live = true;
 		const progress = new Channel<number>();
 		progress.onmessage = (done) => {
-			if (this.current !== owner || !this.panel) return;
-			this.show({...this.panel, done});
-			post(slot, {type: 'release-progress', id, done});
+			if (!live || job.removed) return;
+			job.panel.done = done;
+			this.publish();
+			job.post(slot, {type: 'release-progress', id: job.request.id, done});
 		};
-		// Detailed source data belongs to the native shell, never to an account frame.
 		const details = new Channel<Details>();
 		details.onmessage = (value) => {
-			if (this.current === owner && this.panel) this.show({...this.panel, details: value});
+			if (!live || job.removed) return;
+			job.panel.details = value;
+			this.publish();
 		};
 		void invoke<['full' | 'patch', Details]>('download_release', {
 			id,
 			slot,
+			resume,
 			input: {base, hash, size, name, update, ru},
 			progress,
 			details,
-			history: update ? message.history : undefined,
+			history: update ? history : undefined,
 		}).then(
-			([result, summary]) => finish(result, summary),
+			([result, summary]) => {
+				live = false;
+				this.finish(job, result, summary);
+			},
 			(error: unknown) => {
+				live = false;
+				if (error === 'paused') {
+					this.current = null;
+					job.checkpoint = true;
+					const discard = job.removed || job.panel.status === 'cancelling';
+					job.panel.status = 'paused';
+					if (!job.removed) job.post(slot, {type: 'release-running', id: job.request.id, running: false});
+					if (discard) this.cancel(job, job.keep);
+					this.pump();
+					return;
+				}
 				switch (error) {
 					case 'cancelled':
 					case 'exists':
 					case 'busy':
 					case 'stale':
 					case 'integrity':
-						finish(error);
+						this.finish(job, error);
 						break;
 					default:
-						finish('failed');
+						this.finish(job, 'failed');
 				}
 			},
 		);
-		return true;
 	}
 }
-
 export default new ShellReleases();

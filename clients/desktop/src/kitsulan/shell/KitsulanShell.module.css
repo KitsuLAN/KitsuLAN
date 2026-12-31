@@ -125,3 +125,26 @@
 	color: var(--text-secondary);
 	font-size: 0.8125rem;
 }
+
+.releaseControls {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	flex-wrap: wrap;
+}
+
+.releaseControls select {
+	appearance: auto;
+	flex: 1;
+	border: 1px solid var(--background-modifier-accent);
+	border-radius: 0.375rem;
+	padding: 0.3rem;
+	font: inherit;
+	color: var(--text-primary);
+	background: var(--background-secondary);
+}
+
+.releasePanel button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}

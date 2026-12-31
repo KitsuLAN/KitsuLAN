@@ -11,7 +11,7 @@ use std::{
 pub(super) struct Partial {
     path: PathBuf,
     tags: PathBuf,
-    _lease: File,
+    lease: std::sync::Arc<File>,
 }
 
 impl Partial {
@@ -35,17 +35,38 @@ impl Partial {
             .write(true)
             .open(dir.join("lock"))?;
         lease.try_lock().map_err(std::io::Error::from)?;
+        Ok(Self::with_lease(lease.into(), dir, slot, base, root, size))
+    }
+
+    // One writer per instance. Paused jobs keep the same process-wide
+    // lease, but each must own a distinct checkpoint.
+    pub fn sibling(&self, dir: &Path, slot: &str, base: &str, root: [u8; 32], size: u64) -> Self {
+        Self::with_lease(self.lease.clone(), dir, slot, base, root, size)
+    }
+
+    pub fn same_file(&self, other: &Self) -> bool {
+        self.path == other.path
+    }
+
+    fn with_lease(
+        lease: std::sync::Arc<File>,
+        dir: &Path,
+        slot: &str,
+        base: &str,
+        root: [u8; 32],
+        size: u64,
+    ) -> Self {
         let mut id = blake3::Hasher::new();
         for field in [slot.as_bytes(), base.as_bytes(), &root, &size.to_le_bytes()] {
             id.update(&(field.len() as u64).to_le_bytes());
             id.update(field);
         }
         let name = dir.join(id.finalize().to_hex().as_str());
-        Ok(Self {
+        Self {
             path: name.with_extension("part"),
             tags: name.with_extension("tags"),
-            _lease: lease,
-        })
+            lease,
+        }
     }
 
     // Keep the secret outside the SDK journal. The cache lease protects both

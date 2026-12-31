@@ -148,7 +148,13 @@ export function KitsulanShell({
 	}, [slotIdsKey]);
 	useLayoutEffect(() => {
 		shellReleases.retain(new Map(state.slots.map((slot) => [slot.id, releaseIdentity(slot)])));
-	}, [state.slots]);
+		shellReleases.setVisible(new Set(displayed));
+	}, [state.slots, displayedKey]);
+	useEffect(() => {
+		const releaseQueue = () => shellReleases.retain(new Map());
+		window.addEventListener('pagehide', releaseQueue);
+		return () => window.removeEventListener('pagehide', releaseQueue);
+	}, []);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {

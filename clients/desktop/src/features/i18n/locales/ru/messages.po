@@ -41700,8 +41700,8 @@ msgid "Verification failed. No file was saved."
 msgstr "Проверка не пройдена. Файл не сохранён."
 
 #: src/kitsulan/releases/ReleaseMessage.tsx
-msgid "Another release download is running."
-msgstr "Уже идёт загрузка другого релиза."
+msgid "Cannot add this file to the download queue right now."
+msgstr "Сейчас не удалось добавить файл в очередь загрузок."
 
 #: src/kitsulan/releases/ReleaseMessage.tsx
 msgid "Could not save this file. Try standard download."

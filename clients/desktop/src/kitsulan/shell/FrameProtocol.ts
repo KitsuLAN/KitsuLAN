@@ -141,6 +141,7 @@ export interface SlotSummary {
 
 /** Оболочка → окно Fluxer. */
 export type ShellToFrame =
+	| {readonly type: 'release-running'; readonly id: string; readonly running: boolean}
 	| {readonly type: 'release-progress'; readonly id: string; readonly done: number}
 	| {readonly type: 'release-result'; readonly id: string; readonly result: ReleaseResult}
 	/** Повторный щелчок по выбранному значку колонки — главная инстанса (Р110). */

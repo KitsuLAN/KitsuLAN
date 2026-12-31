@@ -18,7 +18,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     fs::{self, File},
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -64,11 +64,41 @@ impl Speeds {
 
 #[derive(Default)]
 pub(crate) struct Downloads {
-    active: Mutex<Option<(String, Cancellation, Cancellation)>>,
+    active: Mutex<Option<Active>>,
+    paused: Mutex<HashMap<String, Paused>>,
     speeds: Mutex<Speeds>,
 }
 
-#[derive(Deserialize)]
+struct Active {
+    id: String,
+    token: Cancellation,
+    preserve: Cancellation,
+    pause: Cancellation,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Permission {
+    LanOnly,
+    LanFirst,
+    Origin,
+    Compare,
+}
+
+struct Selection {
+    permission: Permission,
+    dest: PathBuf,
+    previous: Option<PathBuf>,
+}
+
+struct Paused {
+    slot: String,
+    input: Download,
+    history: Option<History>,
+    selection: Selection,
+    cache: Partial,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Download {
     base: String,
@@ -121,7 +151,7 @@ fn digest(path: &Path, cancel: &Cancellation) -> Result<([u8; 32], u64), Error> 
     Ok((*hash.finalize().as_bytes(), read))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct History {
     release: String,
@@ -605,6 +635,9 @@ fn choose_and_run(
     slot: String,
     token: Cancellation,
     preserve: Cancellation,
+    id: String,
+    resume: bool,
+    pause: Cancellation,
     channel: Channel<u64>,
     meter: &Meter,
     state: &Downloads,
@@ -626,10 +659,45 @@ fn choose_and_run(
     if let Some(sources) = &mut local {
         sources.meter = Some(meter);
     }
+    let (cache, mut saved) = {
+        let mut jobs = state.paused.lock().unwrap();
+        if resume {
+            let job = jobs.get(&id).ok_or("stale")?;
+            if job.input != input || job.slot != slot || job.history != history {
+                return Err("invalid");
+            }
+            let job = jobs.remove(&id).unwrap();
+            (job.cache, Some(job.selection))
+        } else {
+            if jobs.len() >= 32 || jobs.contains_key(&id) {
+                return Err("busy");
+            }
+            let cache = match jobs.values().next() {
+                None => Partial::open(dir, &slot, &base, root, input.size).map_err(|_| "failed")?,
+                Some(job) => job.cache.sibling(dir, &slot, &base, root, input.size),
+            };
+            if jobs.values().any(|job| job.cache.same_file(&cache)) {
+                return Err("busy");
+            }
+            (cache, None)
+        }
+    };
+    let permission = saved.as_ref().map(|s| s.permission);
     if local.is_none() {
-        confirm_origin(&input, &base, input.update, false, &token)?;
+        match permission {
+            Some(Permission::LanOnly) => return Err("failed"),
+            Some(Permission::Origin | Permission::Compare) => (),
+            _ => {
+                confirm_origin(&input, &base, input.update, false, &token)?;
+            }
+        }
     }
-    let cache = Partial::open(dir, &slot, &base, root, input.size).map_err(|_| "failed")?;
+    if saved
+        .as_ref()
+        .is_some_and(|s| s.dest.try_exists().unwrap_or(true))
+    {
+        return Err("exists");
+    }
     let mut offset = match cache.prefix(input.size, &token) {
         Ok(n) => n,
         Err(Error::Cancelled) => {
@@ -641,7 +709,7 @@ fn choose_and_run(
         Err(_) => return Err("failed"),
     };
     let mut saved_chain = input.update && offset == 0 && cache.has_chain().map_err(|_| "failed")?;
-    if offset > 0 || saved_chain {
+    if !resume && (offset > 0 || saved_chain) {
         let (resume, restart, cancel) = if ru {
             ("Продолжить", "Начать заново", "Отмена")
         } else {
@@ -681,13 +749,22 @@ fn choose_and_run(
             return Err("cancelled");
         }
     }
-    let mut local_dest = None;
+    let mut local_dest = saved.as_mut().map(|s| std::mem::take(&mut s.dest));
+    if resume && channel.send(offset).is_err() {
+        return Err("cancelled");
+    }
     let mut compare = None;
-    if let Some(sources) = &local {
+    if let Some(sources) = local
+        .as_ref()
+        .filter(|_| permission != Some(Permission::Origin))
+    {
         let update = input.update && offset == 0;
         // A full download with identical remaining bytes needs no external probe.
-        let fast_local = !update && sources.fastest() >= rate;
-        let allowed = if fast_local {
+        let fast_local = permission == Some(Permission::LanFirst)
+            || (permission.is_none() && !update && sources.fastest() >= rate);
+        let allowed = if let Some(p) = permission {
+            p == Permission::Compare
+        } else if fast_local {
             false
         } else {
             confirm_origin(&input, &base, update, !saved_chain, &token)?
@@ -697,7 +774,10 @@ fn choose_and_run(
                 compare = Some(sources);
             }
         } else {
-            let dest = choose_dest(&input, true)?;
+            let dest = match local_dest.take() {
+                Some(path) => path,
+                None => choose_dest(&input, true)?,
+            };
             let result = sources
                 .fetch(
                     &cache,
@@ -726,6 +806,28 @@ fn choose_and_run(
                 return Ok("full");
             }
             if token.cancelled() {
+                if pause.cancelled() {
+                    let selection = Selection {
+                        dest,
+                        previous: None,
+                        permission: if fast_local {
+                            Permission::LanFirst
+                        } else {
+                            Permission::LanOnly
+                        },
+                    };
+                    state.paused.lock().unwrap().insert(
+                        id,
+                        Paused {
+                            slot,
+                            input,
+                            history,
+                            selection,
+                            cache,
+                        },
+                    );
+                    return Err("paused");
+                }
                 if !preserve.cancelled() {
                     cache.clear().map_err(|_| "failed")?;
                 }
@@ -750,7 +852,9 @@ fn choose_and_run(
             local_dest = Some(dest);
         }
     }
-    let previous = if input.update && offset == 0 {
+    let previous = if resume {
+        saved.and_then(|s| s.previous).filter(|_| offset == 0)
+    } else if input.update && offset == 0 {
         Some(
             rfd::FileDialog::new()
                 .set_title(if ru {
@@ -784,6 +888,28 @@ fn choose_and_run(
         cancel: &token,
     };
     let result = task.download(&cache, offset, &preserve, |done| channel.send(done).is_ok());
+    if result.is_err() && pause.cancelled() {
+        let selection = Selection {
+            dest,
+            previous,
+            permission: if compare.is_some() {
+                Permission::Compare
+            } else {
+                Permission::Origin
+            },
+        };
+        state.paused.lock().unwrap().insert(
+            id,
+            Paused {
+                slot,
+                input,
+                history,
+                selection,
+                cache,
+            },
+        );
+        return Err("paused");
+    }
     let receipt = result.map_err(|err| {
         if token.cancelled() {
             "cancelled"
@@ -814,17 +940,24 @@ pub(crate) async fn download_release(
     history: Option<History>,
     progress: Channel<u64>,
     details: Channel<Snapshot>,
+    resume: Option<bool>,
 ) -> Result<(&'static str, Snapshot), &'static str> {
     use tauri::Manager;
     let state = app.state::<Downloads>();
     let token = Cancellation::default();
     let preserve = Cancellation::default();
+    let pause = Cancellation::default();
     {
         let mut active = state.active.lock().unwrap();
         if active.is_some() {
             return Err("busy");
         }
-        *active = Some((id, token.clone(), preserve.clone()));
+        *active = Some(Active {
+            id: id.clone(),
+            token: token.clone(),
+            preserve: preserve.clone(),
+            pause: pause.clone(),
+        });
     }
     let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
@@ -845,6 +978,9 @@ pub(crate) async fn download_release(
             slot,
             token,
             preserve,
+            id,
+            resume.unwrap_or(false),
+            pause,
             progress,
             &meter,
             &handle.state::<Downloads>(),
@@ -858,15 +994,48 @@ pub(crate) async fn download_release(
 }
 
 #[tauri::command]
-pub(crate) fn cancel_release(state: State<'_, Downloads>, id: String, keep_partial: Option<bool>) {
-    if let Some((active, token, preserve)) = state.active.lock().unwrap().as_ref()
-        && *active == id
-    {
-        if keep_partial == Some(true) && !token.cancelled() {
-            preserve.cancel();
+pub(crate) fn cancel_release(
+    state: State<'_, Downloads>,
+    id: String,
+    keep_partial: Option<bool>,
+    pause: Option<bool>,
+) -> Result<(), &'static str> {
+    control(&state, id, keep_partial, pause)
+}
+
+fn control(
+    state: &Downloads,
+    id: String,
+    keep_partial: Option<bool>,
+    pause: Option<bool>,
+) -> Result<(), &'static str> {
+    let mut jobs = state.paused.lock().unwrap();
+    if let Some(job) = jobs.get(&id) {
+        if pause == Some(true) {
+            return Ok(());
         }
-        token.cancel();
+        if keep_partial != Some(true) {
+            job.cache.clear().map_err(|_| "failed")?;
+        }
+        jobs.remove(&id);
+        return Ok(());
     }
+    drop(jobs);
+    if let Some(active) = state.active.lock().unwrap().as_ref()
+        && active.id == id
+    {
+        if !active.token.cancelled() {
+            if pause == Some(true) {
+                active.pause.cancel();
+            }
+            if keep_partial == Some(true) || pause == Some(true) {
+                active.preserve.cancel();
+            }
+            active.token.cancel();
+        }
+        return Ok(());
+    }
+    Err("stale")
 }
 
 #[cfg(test)]
@@ -934,6 +1103,111 @@ mod tests {
         };
         let preserve = Cancellation::default();
         let mode = std::env::var("PILOT_MODE").unwrap();
+        if mode == "queue" {
+            use std::sync::Arc;
+            let state = Arc::new(Downloads::default());
+            let folder = temp.path().join("queue");
+            let input = || Download {
+                base: base.clone(),
+                hash: blake3::Hash::from(root).to_hex().to_string(),
+                size,
+                name: "demo".into(),
+                update: false,
+                ru: false,
+            };
+            let cache = Partial::open(&folder, "pilot", &base, root, size).unwrap();
+            let seed = |id: &str, cache: Partial, output: PathBuf| {
+                state.paused.lock().unwrap().insert(
+                    id.into(),
+                    Paused {
+                        slot: "pilot".into(),
+                        input: input(),
+                        history: None,
+                        cache,
+                        selection: Selection {
+                            permission: Permission::Origin,
+                            dest: output,
+                            previous: None,
+                        },
+                    },
+                );
+            };
+            // Simulate the native file chooser without passing any path through IPC.
+            seed("first", cache, dest.clone());
+            let run = |id: &str, slot: &str, interrupt: bool| {
+                let token = Cancellation::default();
+                let keep = Cancellation::default();
+                let pause = Cancellation::default();
+                *state.active.lock().unwrap() = Some(Active {
+                    id: id.into(),
+                    token: token.clone(),
+                    preserve: keep.clone(),
+                    pause: pause.clone(),
+                });
+                let signals = state.clone();
+                let job = id.to_string();
+                let progress = Channel::new(move |message| {
+                    if let tauri::ipc::InvokeResponseBody::Json(n) = message
+                        && interrupt
+                        && n.parse::<u64>().unwrap() >= 4 * MIB
+                    {
+                        control(&signals, job.clone(), None, Some(true)).unwrap();
+                    }
+                    Ok(())
+                });
+                let result = choose_and_run(
+                    None,
+                    input(),
+                    None,
+                    slot.into(),
+                    token,
+                    keep,
+                    id.into(),
+                    true,
+                    pause,
+                    progress,
+                    &meter,
+                    &state,
+                    &folder,
+                );
+                *state.active.lock().unwrap() = None;
+                result
+            };
+            assert_eq!(run("first", "other", false), Err("invalid"));
+            assert_eq!(run("first", "pilot", true), Err("paused"));
+            assert!(!dest.exists());
+            let (prefix, other) = {
+                let jobs = state.paused.lock().unwrap();
+                let cache = &jobs["first"].cache;
+                (
+                    cache.prefix(size, &cancel).unwrap(),
+                    cache.sibling(&folder, "pilot", &base, [7; 32], size),
+                )
+            };
+            assert!(prefix >= 4 * MIB && prefix < size);
+            let mut out = other.writer(0).unwrap();
+            out.push(&vec![1; MIB as usize]).unwrap();
+            out.finish().unwrap();
+            seed("second", other, temp.path().join("other"));
+            control(&state, "second".into(), Some(false), None).unwrap();
+            {
+                let jobs = state.paused.lock().unwrap();
+                let cache = &jobs["first"].cache;
+                assert_eq!(
+                    cache
+                        .sibling(&folder, "pilot", &base, [7; 32], size)
+                        .prefix(size, &cancel)
+                        .unwrap(),
+                    0
+                );
+                assert_eq!(cache.prefix(size, &cancel).unwrap(), prefix);
+            }
+            fs::write(Path::new(&dir).join("queue-prefix"), prefix.to_string()).unwrap();
+            assert_eq!(run("first", "pilot", false), Ok("full"));
+            assert_eq!(fs::read(&dest).unwrap(), fs::read(&new).unwrap());
+            assert!(state.paused.lock().unwrap().is_empty());
+            return;
+        }
         if mode.starts_with("lan-") {
             let speeds = Mutex::new(Speeds::default());
             let mut local = lan::Sources::load(Path::new(&dir), "pilot", &speeds).unwrap();

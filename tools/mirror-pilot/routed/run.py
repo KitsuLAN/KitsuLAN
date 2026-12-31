@@ -30,6 +30,9 @@ class Relay(http.server.BaseHTTPRequestHandler):
             srv.requests.append((kind, 503, 0))
             self.send_error(503)
             return
+        if srv.mode == "queue":
+            phase = int(srv.prefix.exists())
+            srv.ranges[phase].append(self.headers["Range"])
         origin = http.client.HTTPConnection(LOCAL, srv.port, timeout=30)
         try:
             headers = {"Range": self.headers["Range"]} if "Range" in self.headers else {}
@@ -109,7 +112,7 @@ def experiment(folder, binary, srv, roots):
 
 
 def check_tauri(srv, env):
-    modes = ["auto", "corrupt", "cancel", "interrupt", "resume"]
+    modes = ["queue", "auto", "corrupt", "cancel", "interrupt", "resume"]
     if env.get("KN_LAN_TEST_BIN"):
         modes[:0] = ["lan-outage", "lan-fast", "lan-patch", "lan-origin"]
     if (Path(env["PILOT_DIR"])/"third").exists():
@@ -124,6 +127,9 @@ def check_tauri(srv, env):
                 f.seek(0)
                 f.write(bytes([byte ^ 1]))
         srv.requests, srv.mode, srv.speed = [], mode, 0
+        if mode == "queue":
+            srv.prefix = Path(env["PILOT_DIR"])/"queue-prefix"
+            srv.ranges = [[], []]
         subprocess.run(
             ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
              "releases::tests::public_node", "--", "--ignored", "--exact"],
@@ -150,6 +156,21 @@ def check_tauri(srv, env):
             else:
                 assert kinds.count("patch") == (1 if mode == "chain-resume" else 2)
                 assert "data" not in kinds
+            continue
+        if mode == "queue":
+            assert kinds and set(kinds) == {"data"}
+            received = sum(n for _, _, n in srv.requests)
+            size = 16*M + 65536
+            prefix = int(srv.prefix.read_text())
+            def spans(start, stop):
+                return [f"bytes={pos}-{min(size, pos+M)-1}" for pos in range(start, stop, M)]
+            # The SDK can have one response in progress when paused. Only
+            # complete, tagged blocks survive. Check every resumed Range.
+            before, after = srv.ranges
+            print("pause/resume", prefix, received, before[-1], after[0], flush=True)
+            assert before in (spans(0, prefix), spans(0, prefix+M)), before
+            assert after == spans(prefix, size), after
+            assert size <= received < size + M + M//2, received
             continue
         if mode in ("cancel", "interrupt", "resume"):
             assert kinds and set(kinds) == {"data"}

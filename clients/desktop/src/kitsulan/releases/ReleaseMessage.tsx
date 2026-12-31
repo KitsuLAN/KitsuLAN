@@ -41,7 +41,7 @@ const NATIVE_RESULTS = {
 	exists: msg`Choose a new file name. Existing files are never replaced.`,
 	stale: msg`The selected file is already current or changed during the download.`,
 	integrity: msg`Verification failed. No file was saved.`,
-	busy: msg`Another release download is running.`,
+	busy: msg`Cannot add this file to the download queue right now.`,
 	failed: msg`Could not save this file. Try standard download.`,
 };
 const SUPERSEDED = msg({
@@ -234,7 +234,7 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 										<button
 											type="button"
 											className={styles.link}
-											disabled={ReleaseDownloads.mode !== 'standard' && ReleaseDownloads.active !== null}
+											disabled={ReleaseDownloads.mode !== 'standard' && ReleaseDownloads.has(loaded.base, file.blake3)}
 											onClick={() => download(file, loaded)}
 										>
 											{i18n._(DOWNLOAD)}
