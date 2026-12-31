@@ -210,3 +210,20 @@ for (const guildId of [null, 'guild']) {
 		assert.equal(isScreenShareVisible('', options), false);
 	});
 }
+
+test('voice token failure reports a failed join without prompting an idle or connected session', () => {
+	const GatewayConstants = load('../../../../packages/constants/src/GatewayConstants.ts', {});
+	const voice = load('engine/MediaEngineFacadeStateMachine.ts', {GatewayConstants});
+	const snapshot = voice.createMediaEngineFacadeSnapshot();
+	const decide = (connecting, connected) => voice.selectMediaEngineGatewayErrorDecision(snapshot, {
+		code: GatewayConstants.GatewayErrorCodes.VOICE_TOKEN_FAILED,
+		connecting,
+		connected,
+	});
+	const joining = decide(true, false);
+	assert.equal(joining.abortConnection, true);
+	assert.equal(joining.toast, 'connection-failed');
+	assert.equal(decide(false, false).toast, null);
+	assert.equal(decide(false, true).toast, null);
+	assert.equal(decide(true, true).toast, null);
+});

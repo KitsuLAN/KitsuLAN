@@ -2695,6 +2695,7 @@ class MediaEngineFacade extends Store {
 				return;
 			}
 			const descriptors = {
+				'connection-failed': VOICE_CONNECTION_FAILED_DESCRIPTOR,
 				'timed-out': YOU_CAN_T_JOIN_WHILE_YOU_RE_ON_DESCRIPTOR,
 				'connection-limit': VOICE_CONNECTION_LIMIT_REACHED_DESCRIPTOR,
 				'e2ee-required': isInsecureBrowserContext()

@@ -393,6 +393,7 @@ export function selectMediaEngineConnectPreflightDecision(
 }
 
 export type MediaEngineFacadeGatewayErrorToast =
+	| 'connection-failed'
 	| 'timed-out'
 	| 'connection-limit'
 	| 'unclaimed-account'
@@ -489,7 +490,9 @@ export function selectMediaEngineGatewayErrorDecision(
 	}
 
 	let toast: MediaEngineFacadeGatewayErrorToast | null = null;
-	if (input.code === GatewayErrorCodes.VOICE_MEMBER_TIMED_OUT) {
+	if (input.code === GatewayErrorCodes.VOICE_TOKEN_FAILED && input.connecting && !input.connected) {
+		toast = 'connection-failed';
+	} else if (input.code === GatewayErrorCodes.VOICE_MEMBER_TIMED_OUT) {
 		toast = 'timed-out';
 	} else if (input.code === GatewayErrorCodes.VOICE_CONNECTION_LIMIT_REACHED) {
 		toast = 'connection-limit';
