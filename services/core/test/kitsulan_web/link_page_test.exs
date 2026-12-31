@@ -70,6 +70,10 @@ defmodule KitsulanWeb.LinkPageTest do
     end
 
     test "открытий с одного адреса — не больше 60 в минуту", %{conn: _conn} do
+      # Лимит задан на фиксированное окно. Не начинаем серию на границе двух минут.
+      left = 60_000 - Integer.mod(System.monotonic_time(:millisecond), 60_000)
+      if left < 2_000, do: Process.sleep(left + 1)
+
       ip = {10, 77, rem(System.unique_integer([:positive]), 250), 1}
 
       statuses =

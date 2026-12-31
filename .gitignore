@@ -9,6 +9,7 @@ Thumbs.db
 # --- Secrets & Local configs ---
 .env
 .env.local
+/artifacts/parity/
 
 # Дампы базы перед обновлением (deploy/update.sh, Р297).
 deploy/pre-update/
