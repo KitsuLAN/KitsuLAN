@@ -25,6 +25,7 @@ import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
 import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import {ReleasePanel} from '@app/kitsulan/shell/ReleasePanel';
 import shellReleases from '@app/kitsulan/shell/ShellReleases';
 import shellPasskeys from '@app/kitsulan/shell/ShellPasskeys';
 import {receivePerf} from '@app/kitsulan/shell/ShellPerf';
@@ -37,17 +38,19 @@ import type {ShellRegion} from '@kitsulan/layout/src/LayoutRegions';
 import defaultLayout from '@kitsulan/layout/src/default-layout.json';
 import type {LayoutDocument} from '@kitsulan/layout/src/LayoutTypes';
 import {resolveLevel} from '@kitsulan/layout/src/ResolveLayout';
-import type {ShellSlots, ShellState} from '@app/kitsulan/shell/ShellSlots';
+import type {ShellSlots, ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
 import {
 	activeTab,
 	displayedSlots,
 	slotPaths,
 	type Workspace,
 } from '@kitsulan/workspace/src/WorkspaceTabs';
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 
 /** Уже этого колонка не помещается рядом с окном (порог телефона Fluxer). */
 const NARROW_QUERY = '(max-width: 639px)';
+
+const releaseIdentity = (slot: Slot) => JSON.stringify([slot.accountKey, slot.revision]);
 
 const SHELL_LAYOUT = (defaultLayout as LayoutDocument).shell;
 const NO_DELTAS = new Map<string, number>();
@@ -142,8 +145,10 @@ export function KitsulanShell({
 	useEffect(() => {
 		const slots = new Set(slotIdsKey.split(' '));
 		shellShortcuts.retain(slots);
-		shellReleases.retain(slots);
 	}, [slotIdsKey]);
+	useLayoutEffect(() => {
+		shellReleases.retain(new Map(state.slots.map((slot) => [slot.id, releaseIdentity(slot)])));
+	}, [state.slots]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -153,7 +158,11 @@ export function KitsulanShell({
 			for (const [id, frame] of frames.current) {
 				if (frame.contentWindow !== event.source) continue;
 				if (shellShortcuts.receive(id, message)) return;
-				if (shellReleases.receive(id, message, post, displayedRef.current.includes(id))) return;
+				if (message.type === 'download-release' || message.type === 'cancel-release') {
+					const owner = slots.snapshot().slots.find((slot) => slot.id === id);
+					if (owner) shellReleases.receive(id, message, post, displayedRef.current.includes(id), releaseIdentity(owner));
+					return;
+				}
 				if (shellPasskeys.receive(id, message, post)) return;
 				if (receivePerf(message)) return;
 				if (message.type === 'ready') {
@@ -358,6 +367,7 @@ export function KitsulanShell({
 				startPathOf={startPathOf}
 				register={register}
 			/>
+			<ReleasePanel slot={current?.slotId ?? state.activeId} />
 			{shortcutsStatus?.hookError === 'permission' && (
 				<div className={styles.inputMonitoring} role="status">
 					<span>{shellText.inputMonitoring}</span>

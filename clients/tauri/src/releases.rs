@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Public release downloads only. The WebView never chooses or receives a local path.
+pub(crate) mod lan;
+mod meter;
+use meter::{Meter, Snapshot};
 mod partial;
 use kitsunebi_http::{
     Access, Client, Error, InstallOptions,
@@ -172,6 +175,8 @@ impl History {
 }
 
 struct Transfer<'a> {
+    meter: &'a Meter,
+    local: Option<&'a lan::Sources<'a>>,
     history: Option<&'a History>,
     base: &'a str,
     root: [u8; 32],
@@ -183,8 +188,19 @@ struct Transfer<'a> {
 }
 
 struct Receipt {
+    origin_bytes: u64,
     patch: bool,
     elapsed: Duration,
+}
+
+impl Receipt {
+    fn local() -> Self {
+        Self {
+            patch: false,
+            origin_bytes: 0,
+            elapsed: Duration::ZERO,
+        }
+    }
 }
 
 impl Transfer<'_> {
@@ -222,6 +238,44 @@ impl Transfer<'_> {
         offset: u64,
         mut progress: impl FnMut(u64),
     ) -> Result<Receipt, Error> {
+        self.meter.phase("planning");
+        let mut attempted = false;
+        let result = self.routed(cache, offset, &mut progress, &mut attempted);
+        // Only a transport outage allows a second source. Do not mask integrity,
+        // authorization or disk failures, and never retry a failed LAN pass.
+        if let Some(local) = self.local
+            && !attempted
+            && !self.cancel.cancelled()
+            && matches!(result, Err(Error::Transport | Error::Status(500..=599)))
+        {
+            let mut prefix = cache.prefix(self.size, self.cancel)?;
+            if local.fetch(
+                cache,
+                &mut prefix,
+                self.root,
+                self.size,
+                self.cancel,
+                0,
+                |done| {
+                    progress(done);
+                    !self.cancel.cancelled()
+                },
+            )? {
+                self.meter.phase("verify");
+                cache.publish(self.dest, self.cancel, self.root, self.size)?;
+                return Ok(Receipt::local());
+            }
+        }
+        result
+    }
+
+    fn routed(
+        &self,
+        cache: &Partial,
+        offset: u64,
+        progress: &mut impl FnMut(u64),
+        attempted: &mut bool,
+    ) -> Result<Receipt, Error> {
         if self.cancel.cancelled() {
             return Err(Error::Cancelled);
         }
@@ -230,7 +284,7 @@ impl Transfer<'_> {
             return Err(Error::Invalid);
         }
         let folder = self.dest.parent().ok_or(Error::Invalid)?;
-        let mut output = cache.writer(offset)?;
+
         if offset > 0 {
             progress(offset);
         }
@@ -250,26 +304,29 @@ impl Transfer<'_> {
         };
         let queue = InstallQueue::new(1, MEMORY, 0)?;
         let exec = Executor::new(&queue, revision, [(target, &session)])?;
-        let prefix = [Verified {
-            target,
-            offset: 0,
-            len: offset,
-        }];
-        let plan = plan(
-            revision,
-            &[Request {
+        let remaining = |offset: u64| {
+            let prefix = [Verified {
                 target,
-                consumer: 0,
                 offset: 0,
-                len: size,
-                rank: 0,
-                required: true,
-            }],
-            Coverage {
+                len: offset,
+            }];
+            plan(
                 revision,
-                ranges: if offset > 0 { &prefix } else { &[] },
-            },
-        )?;
+                &[Request {
+                    target,
+                    consumer: 0,
+                    offset: 0,
+                    len: size,
+                    rank: 0,
+                    required: true,
+                }],
+                Coverage {
+                    revision,
+                    ranges: if offset > 0 { &prefix } else { &[] },
+                },
+            )
+        };
+        let mut plan = remaining(offset)?;
         let mut policy = Policy {
             network_bps: self.rate,
             disk_bps: 500 * MIB,
@@ -326,18 +383,80 @@ impl Transfer<'_> {
         if self.cancel.cancelled() {
             return Err(Error::Cancelled);
         }
+        let mut route = Routing {
+            target,
+            policy,
+            inputs: &inputs,
+            max_replans: 1,
+        };
+        let mut offset = offset;
+        let preview = if self.local.is_some() || !inputs.is_empty() {
+            Some(exec.preview_routed(&plan, &route)?)
+        } else {
+            None
+        };
+        let mut planned_patch = preview
+            .as_ref()
+            .and_then(|p| p.best())
+            .is_some_and(|q| q.source == Some(Source::Knd1));
+        if let (Some(local), Some(origin)) = (self.local, preview) {
+            let minimum = local.winning_rate(|rate| {
+                let lan = plan.compare_routes(
+                    target,
+                    Policy {
+                        network_bps: rate,
+                        ..policy
+                    },
+                    &[],
+                )?;
+                Ok(prefer_lan(&lan, &origin))
+            })?;
+            if let Some(minimum) = minimum {
+                *attempted = true;
+                let before = offset;
+                let complete = local.fetch(
+                    cache,
+                    &mut offset,
+                    self.root,
+                    size,
+                    self.cancel,
+                    minimum,
+                    |done| {
+                        progress(done);
+                        !self.cancel.cancelled()
+                    },
+                )?;
+                if complete {
+                    self.meter.phase("verify");
+                    cache.publish(self.dest, self.cancel, self.root, size)?;
+                    return Ok(Receipt::local());
+                }
+                if offset != before {
+                    // A partial LAN transfer supersedes a whole-object patch.
+                    plan = remaining(offset)?;
+                    route.inputs = &[];
+                    planned_patch = false;
+                }
+            }
+        }
+        if self.cancel.cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let mut output = cache.writer(offset)?;
         let mut report = RoutedReport::default();
         let mut written = offset;
         let mut last = Instant::now();
+        let origin = Url::parse(self.base)
+            .map_err(|_| Error::Invalid)?
+            .origin()
+            .ascii_serialization();
+        let kind = if planned_patch { "patch" } else { "origin" };
+        self.meter.phase(kind);
+        self.meter.sample(kind, &origin, 0, Duration::ZERO, false);
         let started = Instant::now();
-        exec.execute_routed(
+        let execution = exec.execute_routed(
             &plan,
-            Routing {
-                target,
-                policy,
-                inputs: &inputs,
-                max_replans: 1,
-            },
+            route,
             &BTreeMap::from([(0, self.cancel.clone())]),
             &mut report,
             |_, slice, bytes| {
@@ -347,13 +466,18 @@ impl Transfer<'_> {
                 output.push(bytes)?;
                 written += bytes.len() as u64;
                 if last.elapsed() >= Duration::from_millis(150) || written == size {
+                    self.meter
+                        .sample(kind, &origin, written - offset, started.elapsed(), false);
                     progress(written);
                     last = Instant::now();
                 }
                 Ok(())
             },
-        )?;
+        );
         let elapsed = started.elapsed();
+        self.meter
+            .sample(kind, &origin, written - offset, elapsed, execution.is_err());
+        execution?;
         let status = report.delivery.consumers.get(&0).ok_or(Error::Integrity)?;
         if self.cancel.cancelled() {
             return Err(Error::Cancelled);
@@ -365,31 +489,37 @@ impl Transfer<'_> {
             .choices
             .last()
             .is_some_and(|q| q.source == Some(Source::Knd1));
+        if patch {
+            self.meter.patch(report.charged);
+        }
+        self.meter.phase("verify");
         output.finish()?;
         cache.publish(self.dest, self.cancel, self.root, size)?;
-        Ok(Receipt { patch, elapsed })
+        Ok(Receipt {
+            patch,
+            elapsed,
+            origin_bytes: size - offset,
+        })
     }
 }
 
-fn choose_and_run(
-    input: Download,
-    history: Option<History>,
-    slot: String,
-    token: Cancellation,
-    preserve: Cancellation,
-    channel: Channel<u64>,
-    state: &Downloads,
-    dir: &Path,
-) -> Result<&'static str, &'static str> {
-    let base = endpoint(&input.base).map_err(|_| "invalid")?;
-    let root = *blake3::Hash::from_hex(&input.hash)
-        .map_err(|_| "invalid")?
-        .as_bytes();
-    if input.size == 0 || input.size > MAX_SIZE {
-        return Err("invalid");
+fn prefer_lan(local: &cost::Comparison, origin: &cost::Comparison) -> bool {
+    match (local.best(), origin.best()) {
+        (Some(l), Some(o)) => (l.total_us, l.required_network) <= (o.total_us, o.required_network),
+        (Some(_), None) => true,
+        _ => false,
     }
+}
+
+fn confirm_origin(
+    input: &Download,
+    base: &str,
+    update: bool,
+    offer_local: bool,
+    token: &Cancellation,
+) -> Result<bool, &'static str> {
     let ru = input.ru;
-    let host = Url::parse(&base).unwrap().origin().ascii_serialization();
+    let host = Url::parse(base).unwrap().origin().ascii_serialization();
     let mut text = if ru {
         format!(
             "Прямое соединение с {host} без прокси. Размер файла — {} байт.",
@@ -401,19 +531,103 @@ fn choose_and_run(
             input.size
         )
     };
-    if input.update {
+    if update {
         text.push_str(if ru {"\nСервер получит хеш выбранной копии и запросы предыдущих версий. Клиент сравнит патчи и полную загрузку."}
             else {"\nThe server will receive the hash of the selected copy and requests for earlier versions. The client will compare patches and a full download."});
     }
-    if rfd::MessageDialog::new()
+    let (yes, no, cancel) = if ru {
+        ("Разрешить", "Только LAN", "Отмена")
+    } else {
+        ("Allow", "LAN only", "Cancel")
+    };
+    let buttons = if offer_local {
+        text.push_str(if ru {"\nРазрешить сравнение с LAN? При выборе «Только LAN» клиент запросит полный файл или остаток у сопряжённых узлов без обращения к серверу релиза."}else{"\nAllow comparison with LAN? LAN only requests the full file or remaining bytes from paired nodes without contacting the release server."});
+        rfd::MessageButtons::YesNoCancelCustom(yes.into(), no.into(), cancel.into())
+    } else {
+        rfd::MessageButtons::OkCancel
+    };
+    let answer = rfd::MessageDialog::new()
         .set_title("KitsuLAN")
         .set_description(text)
-        .set_buttons(rfd::MessageButtons::OkCancel)
-        .show()
-        != rfd::MessageDialogResult::Ok
-        || token.cancelled()
-    {
+        .set_buttons(buttons)
+        .show();
+    use rfd::MessageDialogResult::*;
+    if token.cancelled() {
         return Err("cancelled");
+    }
+    if offer_local && (answer == No || answer == Custom(no.into())) {
+        return Result::Ok(false);
+    }
+    if answer == Ok || answer == Yes || answer == Custom(yes.into()) {
+        return Result::Ok(true);
+    }
+    Err("cancelled")
+}
+
+fn choose_dest(input: &Download, local: bool) -> Result<std::path::PathBuf, &'static str> {
+    let ru = input.ru;
+    let name = if input.name.is_empty()
+        || input.name.len() > 200
+        || input.name.starts_with('.')
+        || input.name.contains(['/', '\\', ':'])
+        || input
+            .name
+            .chars()
+            .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+    {
+        "release.bin"
+    } else {
+        &input.name
+    };
+    let dest = rfd::FileDialog::new()
+        .set_title(if local && ru {
+            "LAN · Узел может увидеть ваш IP и хеш файла. Сохранить как"
+        } else if local {
+            "LAN · Node may see your IP and file hash. Save as"
+        } else if ru {
+            "Сохранить под новым именем"
+        } else {
+            "Save as a new file"
+        })
+        .set_file_name(name)
+        .save_file()
+        .ok_or("cancelled")?;
+    if dest.try_exists().map_err(|_| "failed")? {
+        return Err("exists");
+    }
+    Ok(dest)
+}
+
+fn choose_and_run(
+    config: Option<std::path::PathBuf>,
+    input: Download,
+    history: Option<History>,
+    slot: String,
+    token: Cancellation,
+    preserve: Cancellation,
+    channel: Channel<u64>,
+    meter: &Meter,
+    state: &Downloads,
+    dir: &Path,
+) -> Result<&'static str, &'static str> {
+    let base = endpoint(&input.base).map_err(|_| "invalid")?;
+    let root = *blake3::Hash::from_hex(&input.hash)
+        .map_err(|_| "invalid")?
+        .as_bytes();
+    if input.size == 0 || input.size > MAX_SIZE {
+        return Err("invalid");
+    }
+    let ru = input.ru;
+    let key = format!("{slot}\0{base}");
+    let rate = state.speeds.lock().unwrap().rate(&key);
+    let mut local = config
+        .as_deref()
+        .and_then(|dir| lan::Sources::load(dir, &slot, &state.speeds));
+    if let Some(sources) = &mut local {
+        sources.meter = Some(meter);
+    }
+    if local.is_none() {
+        confirm_origin(&input, &base, input.update, false, &token)?;
     }
     let cache = Partial::open(dir, &slot, &base, root, input.size).map_err(|_| "failed")?;
     let mut offset = match cache.prefix(input.size, &token) {
@@ -426,7 +640,7 @@ fn choose_and_run(
         }
         Err(_) => return Err("failed"),
     };
-    let saved_chain = input.update && offset == 0 && cache.has_chain().map_err(|_| "failed")?;
+    let mut saved_chain = input.update && offset == 0 && cache.has_chain().map_err(|_| "failed")?;
     if offset > 0 || saved_chain {
         let (resume, restart, cancel) = if ru {
             ("Продолжить", "Начать заново", "Отмена")
@@ -462,8 +676,78 @@ fn choose_and_run(
         if answer == No || answer == Custom(restart.into()) {
             cache.clear().map_err(|_| "failed")?;
             offset = 0;
+            saved_chain = false;
         } else if answer != Yes && answer != Custom(resume.into()) {
             return Err("cancelled");
+        }
+    }
+    let mut local_dest = None;
+    let mut compare = None;
+    if let Some(sources) = &local {
+        let update = input.update && offset == 0;
+        // A full download with identical remaining bytes needs no external probe.
+        let fast_local = !update && sources.fastest() >= rate;
+        let allowed = if fast_local {
+            false
+        } else {
+            confirm_origin(&input, &base, update, !saved_chain, &token)?
+        };
+        if allowed {
+            if !saved_chain {
+                compare = Some(sources);
+            }
+        } else {
+            let dest = choose_dest(&input, true)?;
+            let result = sources
+                .fetch(
+                    &cache,
+                    &mut offset,
+                    root,
+                    input.size,
+                    &token,
+                    if fast_local { rate } else { 0 },
+                    |done| {
+                        if channel.send(done).is_err() {
+                            preserve.cancel();
+                            token.cancel();
+                            return false;
+                        }
+                        true
+                    },
+                )
+                .and_then(|complete| {
+                    if complete {
+                        meter.phase("verify");
+                        cache.publish(&dest, &token, root, input.size)?;
+                    }
+                    Ok(complete)
+                });
+            if matches!(result, Ok(true)) {
+                return Ok("full");
+            }
+            if token.cancelled() {
+                if !preserve.cancelled() {
+                    cache.clear().map_err(|_| "failed")?;
+                }
+                return Err("cancelled");
+            }
+            result.map_err(|e| {
+                if matches!(e, Error::Integrity) {
+                    "integrity"
+                } else {
+                    "failed"
+                }
+            })?;
+            if !fast_local {
+                return Err("failed");
+            }
+            if confirm_origin(&input, &base, false, false, &token).is_err() {
+                if !preserve.cancelled() {
+                    cache.clear().map_err(|_| "failed")?;
+                }
+                return Err("cancelled");
+            }
+            local_dest = Some(dest);
         }
     }
     let previous = if input.update && offset == 0 {
@@ -483,34 +767,13 @@ fn choose_and_run(
     if token.cancelled() {
         return Err("cancelled");
     }
-    let name = if input.name.is_empty()
-        || input.name.len() > 200
-        || input.name.starts_with('.')
-        || input.name.contains(['/', '\\', ':'])
-        || input
-            .name
-            .chars()
-            .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
-    {
-        "release.bin"
-    } else {
-        &input.name
+    let dest = match local_dest {
+        Some(path) => path,
+        None => choose_dest(&input, compare.is_some())?,
     };
-    let dest = rfd::FileDialog::new()
-        .set_title(if ru {
-            "Сохранить под новым именем"
-        } else {
-            "Save as a new file"
-        })
-        .set_file_name(name)
-        .save_file()
-        .ok_or("cancelled")?;
-    if dest.try_exists().map_err(|_| "failed")? {
-        return Err("exists");
-    }
-    let key = format!("{slot}\0{base}");
-    let rate = state.speeds.lock().unwrap().rate(&key);
     let task = Transfer {
+        meter,
+        local: compare,
         history: history.as_ref(),
         base: &base,
         root,
@@ -532,12 +795,12 @@ fn choose_and_run(
             }
         }
     })?;
-    if !receipt.patch && offset == 0 {
+    if !receipt.patch && receipt.origin_bytes > 0 {
         state
             .speeds
             .lock()
             .unwrap()
-            .observe(key, input.size, receipt.elapsed);
+            .observe(key, receipt.origin_bytes, receipt.elapsed);
     }
     Ok(if receipt.patch { "patch" } else { "full" })
 }
@@ -550,7 +813,8 @@ pub(crate) async fn download_release(
     input: Download,
     history: Option<History>,
     progress: Channel<u64>,
-) -> Result<&'static str, &'static str> {
+    details: Channel<Snapshot>,
+) -> Result<(&'static str, Snapshot), &'static str> {
     use tauri::Manager;
     let state = app.state::<Downloads>();
     let token = Cancellation::default();
@@ -569,16 +833,24 @@ pub(crate) async fn download_release(
             .app_cache_dir()
             .map_err(|_| "failed")?
             .join("public-releases-v1");
-        choose_and_run(
+        let meter = Meter::new(details);
+        let result = choose_and_run(
+            handle
+                .path()
+                .app_config_dir()
+                .ok()
+                .map(|dir| dir.join("release-lan")),
             input,
             history,
             slot,
             token,
             preserve,
             progress,
+            &meter,
             &handle.state::<Downloads>(),
             &dir,
-        )
+        )?;
+        Ok((result, meter.snapshot()))
     })
     .await;
     *state.active.lock().unwrap() = None;
@@ -647,7 +919,10 @@ mod tests {
         let dest = temp.path().join("saved");
         let cancel = Cancellation::default();
         let (root, size) = digest(&new, &cancel).unwrap();
+        let meter = Meter::default();
         let mut task = Transfer {
+            meter: &meter,
+            local: None,
             history: None,
             base: &base,
             root,
@@ -659,6 +934,37 @@ mod tests {
         };
         let preserve = Cancellation::default();
         let mode = std::env::var("PILOT_MODE").unwrap();
+        if mode.starts_with("lan-") {
+            let speeds = Mutex::new(Speeds::default());
+            let mut local = lan::Sources::load(Path::new(&dir), "pilot", &speeds).unwrap();
+            if mode == "lan-fast" {
+                local.simulate_rate(1024 * MIB);
+            } else if matches!(mode.as_str(), "lan-origin" | "lan-outage") {
+                task.rate = 500 * MIB;
+            }
+            task.local = Some(&local);
+            let mut last = 0;
+            let receipt = task
+                .run(|done| {
+                    assert!(done >= last);
+                    last = done;
+                })
+                .unwrap();
+            assert_eq!(last, size);
+            let via_lan = matches!(mode.as_str(), "lan-fast" | "lan-outage");
+            assert_eq!(receipt.patch, mode == "lan-patch");
+            let report = serde_json::to_value(meter.snapshot()).unwrap();
+            if receipt.patch {
+                let charged = report["charged"].as_u64().unwrap();
+                assert!(charged > 0 && charged < size);
+            } else {
+                assert!(report["charged"].is_null());
+            }
+            assert_eq!(receipt.origin_bytes == 0, via_lan);
+            assert_eq!(fs::read(&dest).unwrap(), fs::read(&new).unwrap());
+            assert_eq!(!speeds.lock().unwrap().0.is_empty(), via_lan);
+            return;
+        }
         if mode.starts_with("chain") {
             let third = Path::new(&dir).join("third");
             let initial = digest(&old, &cancel).unwrap();

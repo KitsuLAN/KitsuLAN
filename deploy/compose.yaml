@@ -138,7 +138,7 @@ services:
       # Версия сборки для статистики узла в панели (Р299): считает deploy/build.sh.
       args:
         KITSUNEBI_KND1: "${KITSULAN_KND1:-off}"
-        KITSUNEBI_SDK_REVISION: "9b7df9503da62343e3e9d858d5b2ca4461a0487c"
+        KITSUNEBI_SDK_REVISION: "e955a9afbf43670b74476d50f107fe9802265558"
         KITSUNEBI_BUILD_NUMBER: ${KITSUNEBI_BUILD_NUMBER:-}
         KITSUNEBI_COMMIT: ${KITSUNEBI_COMMIT:-unknown}
         KITSUNEBI_COMMIT_TIME: ${KITSUNEBI_COMMIT_TIME:-unknown}

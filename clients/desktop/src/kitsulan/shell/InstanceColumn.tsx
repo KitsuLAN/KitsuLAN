@@ -3,6 +3,7 @@
 // для входа. Порядок — перетаскиванием; убрать окно — из меню по правой кнопке. Колонка сворачивается
 // в полоску у края: она разворачивает колонку и краснеет, если где-то есть упоминания.
 
+import {ReleaseLan} from '@app/kitsulan/shell/ReleaseLan';
 import styles from '@app/kitsulan/shell/InstanceColumn.module.css';
 import type {ShellSlots, ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
@@ -146,6 +147,7 @@ export function InstanceColumn({
 					+
 				</button>
 			</div>
+			<ReleaseLan compact />
 			<button
 				type="button"
 				className={styles.collapse}

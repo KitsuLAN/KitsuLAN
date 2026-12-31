@@ -6,6 +6,8 @@
 	<string>KitsuLAN нужен микрофон для голосовых каналов.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>KitsuLAN нужна камера, когда вы включаете видео в голосовом канале.</string>
+	<key>NSBonjourServices</key>
+	<array><string>_kitsunebi._tcp</string></array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>KitsuLAN подключается к серверам в вашей локальной сети.</string>
 	<!--

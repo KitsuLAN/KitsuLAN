@@ -4,6 +4,7 @@
 // «Сменить сервер» на экране входа окна. Адрес проверяется описанием инстанса (`GetInstanceInfo`):
 // человек видит имя сервера и подтверждает, что входит именно туда.
 
+import {ReleaseLan} from '@app/kitsulan/shell/ReleaseLan';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import styles from '@app/kitsulan/shell/InstanceChooser.module.css';
 import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
@@ -184,6 +185,7 @@ export function InstanceChooser({
 							</button>
 						)}
 					</div>
+					<ReleaseLan />
 				</form>
 			)}
 		</div>

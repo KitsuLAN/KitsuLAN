@@ -5,6 +5,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "instance_srv",
             "download_release",
+            "release_lan",
             "cancel_release",
             "shortcuts_listen",
             "shortcuts_sync",

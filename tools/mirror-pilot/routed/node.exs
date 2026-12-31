@@ -53,6 +53,23 @@ for {source, target} <- pairs do
   {:ok, _, _} = Updates.lookup(ns, source, target)
 end
 
+if bin = System.get_env("KN_LAN_TEST_BIN") do
+  ip = {127, 0, 0, 1}
+  interface = if match?({:unix, :darwin}, :os.type()), do: "lo0", else: "lo"
+  host = "kn-" <> Base.encode16(:crypto.strong_rand_bytes(5), case: :lower) <> ".local"
+  identity = Path.join(dir, "identity")
+  {pin, 0} = System.cmd("sh", ["tools/lan-init.sh", identity, host])
+  {:ok, sup} = Supervisor.start_link([], strategy: :one_for_one)
+  {:ok, pid} = Supervisor.start_child(sup, Kitsunebi.Lan.listener([dir: identity, ip: ip], 0))
+  {:ok, {_, port}} = ThousandIsland.listener_info(pid)
+  opts = [ip: ip, worker: bin, host: host, port: port, interfaces: [interface]]
+  {:ok, _} = Supervisor.start_child(sup, {Kitsunebi.Lan, opts})
+  {_, 0} = System.cmd(bin, ["pair", dir, host, to_string(port), Path.join(identity, "card.der"), String.trim(pin)])
+  File.write!(Path.join(dir, "lan.json"), Jason.encode!(%{
+    enabled: true, interface: interface, nodes: [%{host: host, address: "127.0.0.1:#{port}"}]
+  }))
+end
+
 {:ok, server} =
   Bandit.start_link(plug: Kitsunebi.HTTP.Router, ip: {127, 0, 0, 1}, port: 0, startup_log: false)
 

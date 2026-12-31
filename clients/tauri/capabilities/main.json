@@ -7,6 +7,7 @@
     "core:default",
     "allow-instance-srv",
     "allow-download-release",
+    "allow-release-lan",
     "allow-cancel-release",
     "allow-shortcuts-listen",
     "allow-shortcuts-sync",

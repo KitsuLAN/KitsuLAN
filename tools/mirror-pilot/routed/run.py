@@ -26,6 +26,10 @@ class Relay(http.server.BaseHTTPRequestHandler):
         srv = self.server
         assert self.path.startswith("/v1/public/") and "Authorization" not in self.headers
         kind = "patch" if "/knd1/" in self.path else "catalog" if "/updates/" in self.path else "data"
+        if srv.mode == "lan-outage" and kind == "data" and any(k == "data" for k, _, _ in srv.requests):
+            srv.requests.append((kind, 503, 0))
+            self.send_error(503)
+            return
         origin = http.client.HTTPConnection(LOCAL, srv.port, timeout=30)
         try:
             headers = {"Range": self.headers["Range"]} if "Range" in self.headers else {}
@@ -106,6 +110,8 @@ def experiment(folder, binary, srv, roots):
 
 def check_tauri(srv, env):
     modes = ["auto", "corrupt", "cancel", "interrupt", "resume"]
+    if env.get("KN_LAN_TEST_BIN"):
+        modes[:0] = ["lan-outage", "lan-fast", "lan-patch", "lan-origin"]
     if (Path(env["PILOT_DIR"])/"third").exists():
         modes += ["chain", "chain-other-path", "chain-corrupt", "chain-resume",
                   "chain-corrupt", "chain-damaged", "chain-corrupt", "chain-restart",
@@ -124,6 +130,14 @@ def check_tauri(srv, env):
             cwd=HERE.parents[2]/"clients", check=True,
             env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
         kinds = [kind for kind, _, _ in srv.requests]
+        if mode.startswith("lan-"):
+            assert "catalog" in kinds
+            assert ("data" in kinds) == (mode in ("lan-origin", "lan-outage"))
+            assert ("patch" in kinds) == (mode == "lan-patch")
+            if mode == "lan-outage":
+                assert any(status == 503 for _, status, _ in srv.requests)
+            print(mode, srv.requests[:3], flush=True)
+            continue
         if mode.startswith("chain"):
             print(mode, srv.requests[:7], flush=True)
             if mode == "chain-cancel":

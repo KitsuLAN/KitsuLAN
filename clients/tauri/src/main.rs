@@ -144,6 +144,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             discovery::instance_srv,
             releases::download_release,
+            releases::lan::settings::release_lan,
             releases::cancel_release,
             shortcuts_listen,
             shortcuts_sync,
