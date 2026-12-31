@@ -7,22 +7,24 @@
 
 ## Подготовка
 
-Кандидат — KitsuLAN 0.8.0.0780 Alpha 3 (`e852dd15`), Kitsunebi 144
+Кандидат — KitsuLAN 0.8.0.0782 Alpha 3, Kitsunebi 144
 (`f12a15e38bff`), SDK 50 (`e955a9afbf43`). Срез Fluxer за 16 декабря —
 `f10acbd29c3c987278cf8de975635f8102a11add`. Для новой сборки создать
 отдельный каталог и пустой отчёт. Команды выполнять из корня полного клона.
 
 ```sh
 umask 077
-run=artifacts/parity/0780
+rev=$(git rev-parse HEAD)
+test "$(git rev-list --count "$rev")" = 782 || exit 1
+run=artifacts/parity/0782
 mkdir -p "$run"
-b5() { python3 -B tools/parity/regression.py "$1" "$run/report.json" --revision e852dd15 "${@:2}"; }
+b5() { python3 -B tools/parity/regression.py "$1" "$run/report.json" --revision "$rev" "${@:2}"; }
 b5 init
 b5 status
 ```
 
 Команда `init` нужна один раз и откажется перезаписать существующий отчёт.
-Для продолжения в Bash или Zsh заново задать `run` и функцию `b5`.
+Для продолжения в Bash или Zsh заново задать `run`, взять `rev` из поля target.revision отчёта и определить функцию `b5`.
 Сценарии и пути к тестам берутся из указанного коммита. При изменении матрицы
 сохранить также ревизию инструмента, которым создавался отчёт.
 
@@ -37,7 +39,7 @@ git rev-parse HEAD
 python3 -B -m unittest discover -s tools/parity -p 'test_*.py'
 python3 -B tools/parity/audit.py --check
 node tools/parity/probe.cjs
-python3 -B tools/parity/ui.py --client e852dd15
+python3 -B tools/parity/ui.py --client "$rev"
 (cd clients/desktop && node_modules/.bin/lingui compile --strict &&
  node --import tsx --test scripts/*.test.mjs &&
  NODE_OPTIONS=--max-old-space-size=8192 node_modules/.bin/tsc --noEmit --pretty false)
@@ -54,7 +56,8 @@ python3 -B tools/parity/ui.py --client e852dd15
    использовать только свои временные узлы. Проверить порты и исключить
    пересечение с LAN и homelab.
 2. Выполнить `b5 stand --fresh`. Проверяются клиент на 4100 и ответы
-   `/readyz` внутри контейнеров kitsulan-fresh-core-145, 146 и 147.
+   `/readyz` внутри трёх работающих контейнеров core проекта kitsulan-fresh.
+   Номера реплик определяются заново при каждом запуске.
    Нужны совпадение сборки и ревизии, чистые ядра, готовность кластера, БД,
    файлов и голоса. Дождаться обновления отчёта о версии Kitsunebi.
    SDK сообщает только версию. Отдельно сверить его SHA с журналом сборки

@@ -102,9 +102,17 @@ def fresh():
             [*prefix, "curl", "-q", "--noproxy", "*", "-sS", "--max-time", "10", url],
             timeout=15, text=True))
 
+    # Compose can allocate new replica numbers when it recreates the cluster.
+    names = subprocess.check_output([
+        "docker", "ps", "--filter", "label=com.docker.compose.project=kitsulan-fresh",
+        "--filter", "label=com.docker.compose.service=core", "--format", "{{.Names}}",
+    ], text=True, timeout=30).splitlines()
+    require(len(set(names)) == len(names) == 3 and
+            all(re.fullmatch(r"kitsulan-fresh-core-[0-9]+", name) for name in names),
+            "Ожидаются три работающих ядра проекта kitsulan-fresh")
     web = fetch("http://localhost:4100/kitsulan-build.json")
-    cores = [fetch("http://localhost:4000/readyz", "docker", "exec", f"kitsulan-fresh-core-{n}")
-             for n in (145, 146, 147)]
+    cores = [fetch("http://localhost:4000/readyz", "docker", "exec", name)
+             for name in sorted(names)]
     return web, cores
 
 

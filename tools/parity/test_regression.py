@@ -55,6 +55,17 @@ class RegressionTest(unittest.TestCase):
         for field in ("core2.commit", "core2.voice", "core3.files.node_commit"):
             self.assertIn(field, str(err.exception))
 
+    def test_fresh_recreated_replicas(self):
+        names = [f"kitsulan-fresh-core-{n}" for n in (151, 149, 150)]
+        replies = ["\n".join(names), json.dumps(self.web), *map(json.dumps, self.cores)]
+        with patch.object(run.subprocess, "check_output", side_effect=replies) as docker:
+            run.check_stand(self.template["target"], *run.fresh())
+            self.assertEqual([call.args[0][2] for call in docker.call_args_list[2:]], sorted(names))
+        for invalid in [names[:2], names + names[:1], names[:2] + ["kitsulan-lan-core-1"]]:
+            with patch.object(run.subprocess, "check_output", return_value="\n".join(invalid)):
+                with self.assertRaises(ValueError):
+                    run.fresh()
+
     def test_evidence(self):
         row = self.report["cases"]["1.1"]
         row.update(status="blocked")

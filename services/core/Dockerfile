@@ -74,14 +74,19 @@ RUN mkdir config
 # to be re-compiled.
 COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
 # Tailwind для стилей панели администратора (Р298) — отдельная программа под эту платформу.
-# На Debian amd64 в homelab загрузчик Erlang отклонял цепочку GitHub.
-# Версия и контрольная сумма соответствуют бинарнику из проверенной сборки LAN.
-RUN set -eu; if [ "$(dpkg --print-architecture)" = amd64 ]; then \
-      target=_build/tailwind-linux-x64-4.3.5; \
+# Загрузчик Erlang отклоняет цепочку сертификатов GitHub на amd64 и arm64.
+# SHA-256 обоих бинарников взяты из GitHub Releases tailwindlabs/tailwindcss v4.3.5.
+RUN set -eu; case "$(dpkg --print-architecture)" in \
+      amd64) arch=x64; sha=e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc ;; \
+      arm64) arch=arm64; sha=ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad ;; \
+      *) arch="" ;; \
+    esac; \
+    if [ -n "$arch" ]; then \
+      target="_build/tailwind-linux-$arch-4.3.5"; \
       mkdir -p _build; \
-      curl --proto '=https' -fsSL --retry 2 -o "$target" \
-        https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64; \
-      echo "e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc  $target" | sha256sum -c -; \
+      curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$target" \
+        "https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-$arch"; \
+      echo "$sha  $target" | sha256sum -c -; \
       chmod 755 "$target"; \
     fi; mix assets.setup
 
