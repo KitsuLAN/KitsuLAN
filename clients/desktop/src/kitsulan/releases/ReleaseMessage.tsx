@@ -23,7 +23,7 @@ import Downloads from '@app/kitsulan/downloads/Downloads';
 import {DOWNLOAD_FAILED, DOWNLOAD_STARTED} from '@app/kitsulan/downloads/LargeDownload';
 import {blake3Hex} from '@app/kitsulan/files/Blake3';
 import {currentFilesUrl, currentPublicFiles} from '@app/kitsulan/instance/InstanceFiles';
-import {type ReleaseVersion, releaseOf} from '@app/kitsulan/releases/ReleaseMessages';
+import {type ReleaseVersion, previousManifests, releaseOf} from '@app/kitsulan/releases/ReleaseMessages';
 import {openReleasePublishModal} from '@app/kitsulan/releases/ReleasePublishModal';
 import {releasePageUrl, releaseSources, withdrawRelease} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
@@ -141,6 +141,9 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 			void ReleaseDownloads.start({
 				base: from.base, hash: file.blake3, size: file.size, name: baseName(file.path),
 				ru: i18n.locale.startsWith('ru'),
+				history: ReleaseDownloads.mode === 'auto' ? {
+					release: release.name, path: file.path, manifests: previousManifests(release),
+				} : undefined,
 			}).then((result) => {
 				if (result === 'cancelled') return;
 				const notify = result === 'patch' || result === 'full' ? ToastCommands.success : ToastCommands.error;

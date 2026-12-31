@@ -14,11 +14,17 @@ const PROTOCOL = 'kitsulan.shell.v1';
  * Окно Fluxer → оболочка. Прочитанное и уведомления Fluxer решает по фокусу своего окна: видимое
  * оболочка фокусирует, скрытое не отмечает прочитанным и уведомляет.
  */
+export interface ReleaseHistory {
+	readonly release: string;
+	readonly path: string;
+	readonly manifests: ReadonlyArray<string>;
+}
+
 export type ReleaseResult = 'full' | 'patch' | 'cancelled' | 'busy' | 'exists' | 'stale' | 'integrity' | 'failed';
 
 export type FrameToShell =
 	| {readonly type: 'download-release'; readonly id: string; readonly base: string; readonly hash: string;
-			readonly size: number; readonly name: string; readonly update: boolean; readonly ru: boolean}
+			readonly size: number; readonly name: string; readonly update: boolean; readonly ru: boolean; readonly history?: ReleaseHistory}
 	| {readonly type: 'cancel-release'; readonly id: string; readonly keepPartial?: boolean}
 	/** Кто вошёл в окне: аккаунт и инстанс (имя, значок) — для значка в колонке и для перезапуска. */
 	| {

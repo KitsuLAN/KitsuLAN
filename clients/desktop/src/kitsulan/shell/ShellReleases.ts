@@ -35,7 +35,10 @@ class ShellReleases {
 		};
 		const progress = new Channel<number>();
 		progress.onmessage = (done) => post(slot, {type: 'release-progress', id, done});
-		void invoke<'full' | 'patch'>('download_release', {id, slot, input: {base, hash, size, name, update, ru}, progress})
+		void invoke<'full' | 'patch'>('download_release', {
+			id, slot, input: {base, hash, size, name, update, ru}, progress,
+			history: update ? message.history : undefined,
+		})
 			.then(finish, (error: unknown) => {
 				switch (error) {
 					case 'cancelled':

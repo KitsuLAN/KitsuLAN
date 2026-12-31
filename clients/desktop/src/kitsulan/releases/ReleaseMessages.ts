@@ -47,3 +47,15 @@ export function rememberRelease(messageId: string, guildId: string, channelId: s
 }
 
 export const releaseOf = (messageId: string): ReleaseVersion | undefined => versions.get(messageId);
+
+// Newest first so the native client can stop at the locally installed version.
+export function previousManifests(target: ReleaseVersion): Array<string> {
+	if (target.withdrawn || !target.namespace) return [];
+	const matching = Array.from(versions.values()).filter((v) =>
+		v.guildId === target.guildId && v.channelId === target.channelId &&
+		v.name === target.name && v.namespace === target.namespace &&
+		!v.withdrawn && v.seq < target.seq && v.manifest !== target.manifest && /^[0-9a-f]{64}$/.test(v.manifest),
+	);
+	matching.sort((a, b) => b.seq - a.seq);
+	return Array.from(new Set(matching.map((v) => v.manifest))).slice(0, 6);
+}

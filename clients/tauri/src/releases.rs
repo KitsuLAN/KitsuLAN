@@ -118,7 +118,61 @@ fn digest(path: &Path, cancel: &Cancellation) -> Result<([u8; 32], u64), Error> 
     Ok((*hash.finalize().as_bytes(), read))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct History {
+    release: String,
+    path: String,
+    manifests: Vec<String>,
+}
+
+impl History {
+    fn intermediates(
+        &self,
+        client: &Client,
+        installed: [u8; 32],
+        target: [u8; 32],
+        cancel: &Cancellation,
+    ) -> Result<Vec<([u8; 32], u64)>, Error> {
+        if self.manifests.len() > 6 || self.path.len() > 4096 || self.release.len() > 256 {
+            return Err(Error::Invalid);
+        }
+        let mut versions = Vec::new();
+        for hex in &self.manifests {
+            if cancel.cancelled() {
+                return Err(Error::Cancelled);
+            }
+            let root = blake3::Hash::from_hex(hex).map_err(|_| Error::Invalid)?;
+            // The same public endpoint as the target, with no redirects or tokens.
+            let manifest = match client.manifest(*root.as_bytes()) {
+                Ok(m) => m,
+                Err(Error::Status(404 | 405 | 501)) => continue,
+                Err(e) => return Err(e),
+            };
+            if manifest.name != self.release {
+                continue;
+            }
+            let Some(file) = manifest.files.iter().find(|f| f.path == self.path) else {
+                continue;
+            };
+            if file.blake3 == installed {
+                break;
+            }
+            if file.blake3 != target
+                && file.size > 0
+                && file.size <= MAX_SIZE
+                && !versions.iter().any(|&(hash, _)| hash == file.blake3)
+            {
+                versions.push((file.blake3, file.size));
+            }
+        }
+        versions.reverse();
+        Ok(versions)
+    }
+}
+
 struct Transfer<'a> {
+    history: Option<&'a History>,
     base: &'a str,
     root: [u8; 32],
     size: u64,
@@ -244,14 +298,21 @@ impl Transfer<'_> {
                 tree_bytes: 0,
                 bytes_per_second: self.rate,
                 latency_us: policy.latency_us,
-                decode_bytes_per_second: 0,
+                decode_bytes_per_second: policy.decode_bps,
             };
-            install = session.plan_install(options, None, Some((id, path)), None, |_, _| {
-                !self.cancel.cancelled()
-            })?;
+            let versions = match self.history {
+                Some(history) => history.intermediates(&client, id.0, self.root, self.cancel)?,
+                None => Vec::new(),
+            };
+            let active = |_, _| !self.cancel.cancelled();
+            install = if versions.is_empty() {
+                session.plan_install(options, None, Some((id, path)), None, active)?
+            } else {
+                session.plan_chain(options, id, path, &versions, None, active)?
+            };
             let estimate = install.estimate();
             policy.paid_metadata = estimate.metadata_bytes;
-            if estimate.strategy == 2 && estimate.fits != 0 {
+            if matches!(estimate.strategy, 2 | 5) && estimate.fits != 0 {
                 inputs.push(RouteInput::Install {
                     plan: &install,
                     scratch: scratch.path(),
@@ -310,6 +371,7 @@ impl Transfer<'_> {
 
 fn choose_and_run(
     input: Download,
+    history: Option<History>,
     slot: String,
     token: Cancellation,
     preserve: Cancellation,
@@ -338,8 +400,8 @@ fn choose_and_run(
         )
     };
     if input.update {
-        text.push_str(if ru {"\nСервер получит хеш выбранной старой копии. Если патч не подходит, файл скачается целиком."}
-            else {"\nThe server will receive the hash of the old copy you select. If a patch is unsuitable, the entire file will be downloaded."});
+        text.push_str(if ru {"\nСервер получит хеш выбранной копии и запросы предыдущих версий. Клиент сравнит патчи и полную загрузку."}
+            else {"\nThe server will receive the hash of the selected copy and requests for earlier versions. The client will compare patches and a full download."});
     }
     if rfd::MessageDialog::new()
         .set_title("KitsuLAN")
@@ -440,6 +502,7 @@ fn choose_and_run(
     let key = format!("{slot}\0{base}");
     let rate = state.speeds.lock().unwrap().rate(&key);
     let task = Transfer {
+        history: history.as_ref(),
         base: &base,
         root,
         size: input.size,
@@ -476,6 +539,7 @@ pub(crate) async fn download_release(
     id: String,
     slot: String,
     input: Download,
+    history: Option<History>,
     progress: Channel<u64>,
 ) -> Result<&'static str, &'static str> {
     use tauri::Manager;
@@ -498,6 +562,7 @@ pub(crate) async fn download_release(
             .join("public-releases-v1");
         choose_and_run(
             input,
+            history,
             slot,
             token,
             preserve,
@@ -574,6 +639,7 @@ mod tests {
         let cancel = Cancellation::default();
         let (root, size) = digest(&new, &cancel).unwrap();
         let mut task = Transfer {
+            history: None,
             base: &base,
             root,
             size,
@@ -584,6 +650,32 @@ mod tests {
         };
         let preserve = Cancellation::default();
         let mode = std::env::var("PILOT_MODE").unwrap();
+        if mode.starts_with("chain") {
+            let third = Path::new(&dir).join("third");
+            let initial = digest(&old, &cancel).unwrap();
+            (task.root, task.size) = digest(&third, &cancel).unwrap();
+            let history = History {
+                release: "pilot".into(),
+                path: if mode == "chain-other-path" {
+                    "other/map.pak"
+                } else {
+                    "mods/map.pak"
+                }
+                .into(),
+                manifests: vec![fs::read_to_string(Path::new(&dir).join("manifest")).unwrap()],
+            };
+            task.history = Some(&history);
+            let result = task.run(|_| {});
+            if mode == "chain-corrupt" {
+                assert!(result.is_err());
+                assert_eq!(fs::read_dir(temp.path()).unwrap().count(), 0);
+            } else {
+                assert_eq!(result.unwrap().patch, mode == "chain");
+                assert_eq!(fs::read(&dest).unwrap(), fs::read(third).unwrap());
+            }
+            assert_eq!(initial, digest(&old, &cancel).unwrap());
+            return;
+        }
         if matches!(mode.as_str(), "interrupt" | "resume" | "cancel") {
             task.previous = None;
             let cache = Partial::open(&Path::new(&dir).join("restart"), "pilot", &base, root, size)

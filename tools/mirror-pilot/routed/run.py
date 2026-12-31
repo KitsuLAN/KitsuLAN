@@ -34,7 +34,10 @@ class Relay(http.server.BaseHTTPRequestHandler):
             body = response.read()
         finally:
             origin.close()
-        if srv.mode == "corrupt" and kind == "patch":
+        if srv.mode.startswith("chain") and kind == "data" and not self.path.endswith("/verified"):
+            kind = "manifest"
+        second = srv.mode == "chain-corrupt" and any(k == "patch" for k, _, _ in srv.requests)
+        if (srv.mode == "corrupt" or second) and kind == "patch":
             body = body[:-1] + bytes([body[-1] ^ 1])
         srv.requests.append((kind, response.status, len(body)))
         self.send_response_only(response.status)
@@ -102,7 +105,10 @@ def experiment(folder, binary, srv, roots):
 
 
 def check_tauri(srv, env):
-    for mode in ("auto", "corrupt", "cancel", "interrupt", "resume"):
+    modes = ["auto", "corrupt", "cancel", "interrupt", "resume"]
+    if (Path(env["PILOT_DIR"])/"third").exists():
+        modes += ["chain", "chain-corrupt", "chain-other-path"]
+    for mode in modes:
         srv.requests, srv.mode, srv.speed = [], mode, 0
         subprocess.run(
             ["cargo", "test", "--offline", "--locked", "-p", "kitsulan-tauri",
@@ -110,6 +116,15 @@ def check_tauri(srv, env):
             cwd=HERE.parents[2]/"clients", check=True,
             env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
         kinds = [kind for kind, _, _ in srv.requests]
+        if mode.startswith("chain"):
+            print(mode, srv.requests[:7], flush=True)
+            assert kinds.count("manifest") == 1
+            assert ("catalog", 404) in [(k, code) for k, code, _ in srv.requests]
+            if mode == "chain-other-path":
+                assert "data" in kinds and "patch" not in kinds
+            else:
+                assert kinds.count("patch") == 2 and "data" not in kinds
+            continue
         if mode in ("cancel", "interrupt", "resume"):
             assert kinds and set(kinds) == {"data"}
             if mode == "resume":
@@ -144,6 +159,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=root) as work, http.server.HTTPServer((LOCAL, 0), Relay) as srv:
         folder = Path(work)
         write_fixture(folder)
+        if tauri:
+            middle = (folder/"new").read_bytes()
+            (folder/"third").write_bytes(middle[:8*M] + random.Random(308).randbytes(65536) + middle[8*M:])
         env = {k:v for k,v in os.environ.items() if not k.startswith(("KITSULAN_", "KITSUNEBI_"))}
         env.update(MIX_ENV="test", PILOT_DIR=work, PILOT_WORKER=str(worker))
         proc = subprocess.Popen(["mix","run","--no-start","--no-compile",str(HERE/"node.exs")],

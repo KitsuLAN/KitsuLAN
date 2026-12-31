@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {frameBinding, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
-import type {ReleaseResult} from '@app/kitsulan/shell/FrameProtocol';
+import type {ReleaseHistory, ReleaseResult} from '@app/kitsulan/shell/FrameProtocol';
 import {makeAutoObservable, runInAction} from 'mobx';
 
 const key = 'kitsulan.release-download-mode.v1';
@@ -9,6 +9,7 @@ function parse(value: string | null) {
 }
 type Mode = ReturnType<typeof parse>;
 interface FileRequest {
+	history?: ReleaseHistory;
 	base: string;
 	hash: string;
 	size: number;

@@ -68,14 +68,39 @@ test('native transfer requires opt-in and only its owner receives progress or ca
 
 test('completion releases the slot before a follow-up download starts', async () => {
 	const file = {hash: '2'.repeat(64), size: 12, name: 'mod', base: 'https://files.test', ru: true};
+	const history = {release: 'pilot', path: 'a/mod', manifests: ['3'.repeat(64)]};
 	globalThis.post = (message) => shell.receive('a', message, (_, reply) => globalThis.receive(reply), true);
-	globalThis.ipc = async (_, {progress, input}) => {
+	globalThis.ipc = async (_, {progress, input, history: supplied}) => {
+		assert.deepEqual(supplied, input.update ? history : undefined);
+		assert.equal('history' in input, false);
 		progress.onmessage(file.size);
 		return input.update ? 'patch' : 'full';
 	};
 	for (const mode of ['auto', 'full', 'auto']) {
 		downloads.select(mode);
-		assert.equal(await downloads.start(file), mode === 'auto' ? 'patch' : 'full');
+		assert.equal(await downloads.start({...file, history}), mode === 'auto' ? 'patch' : 'full');
 		assert.equal(downloads.active, null);
 	}
+});
+
+test('chain candidates are unique recent manifests of the same visible release only', async () => {
+	const {rememberRelease, releaseOf, previousManifests} = await import('../src/kitsulan/releases/ReleaseMessages.ts');
+	const add = (seq, byte, changes = {}, guild = 'g', channel = 'c') => {
+		rememberRelease(String(seq), guild, channel, {
+			name: 'mods', namespace: 'public:g', seq, manifest: new Uint8Array(32).fill(byte),
+			withdrawn: false, ...changes,
+		});
+	};
+	for (let i = 1; i <= 8; ++i) add(i, i);
+	add(9, 8);
+	add(10, 10, {withdrawn: true});
+	add(11, 11, {name: 'other'});
+	add(12, 12, {namespace: 'public:other'});
+	add(13, 13, {}, 'other');
+	add(14, 14, {}, 'g', 'other');
+	add(15, 16);
+	add(16, 16);
+	add(17, 17);
+	assert.deepEqual(previousManifests(releaseOf('16')), [8, 7, 6, 5, 4, 3].map((n) => ('0' + n).repeat(32)));
+	assert.deepEqual(previousManifests(releaseOf('10')), []);
 });

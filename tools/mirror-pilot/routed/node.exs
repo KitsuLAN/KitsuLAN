@@ -12,30 +12,46 @@ name = "public:pilot"
 ns = Index.ns_key(issuer, name)
 :ok = Store.set_public(ns, issuer, name, true)
 
-[a, b] =
-  for file <- ["old", "new"] do
-    bytes = File.read!(Path.join(dir, file))
-    {:ok, upload} = Store.feed(Store.upload(ns, byte_size(bytes)), bytes)
-    {:ok, %{hash: hash}} = Store.finish(upload)
-    {:ok, _} = Store.ref(ns, hash)
-    hash
+put = fn bytes ->
+  {:ok, upload} = Store.feed(Store.upload(ns, byte_size(bytes)), bytes)
+  {:ok, %{hash: hash}} = Store.finish(upload)
+  {:ok, _} = Store.ref(ns, hash)
+  hash
+end
+
+a = put.(File.read!(Path.join(dir, "old")))
+middle = File.read!(Path.join(dir, "new"))
+b = put.(middle)
+
+pairs =
+  if File.exists?(Path.join(dir, "third")) do
+    c = put.(File.read!(Path.join(dir, "third")))
+    manifest = Jason.encode!(%{
+      format: "kitsunebi-release/1", name: "pilot", version: "2", notes: "", includes: [],
+      files: [%{path: "mods/map.pak", blake3: Base.encode16(b, case: :lower), size: byte_size(middle)}]
+    })
+    File.write!(Path.join(dir, "manifest"), Base.encode16(put.(manifest), case: :lower))
+    [{a, b}, {b, c}]
+  else
+    [{a, b}]
   end
 
-:ok = Updates.enqueue(ns, a, b)
+for {source, target} <- pairs do
+  :ok = Updates.enqueue(ns, source, target)
+  :ok =
+    Enum.reduce_while(1..600, :timeout, fn _, acc ->
+      case Updates.status() do
+        %{running: false, queued: 0, last: result} ->
+          {:halt, result}
 
-:ok =
-  Enum.reduce_while(1..600, :timeout, fn _, acc ->
-    case Updates.status() do
-      %{running: false, queued: 0, last: result} ->
-        {:halt, result}
+        _ ->
+          Process.sleep(50)
+          {:cont, acc}
+      end
+    end)
 
-      _ ->
-        Process.sleep(50)
-        {:cont, acc}
-    end
-  end)
-
-{:ok, _, _} = Updates.lookup(ns, a, b)
+  {:ok, _, _} = Updates.lookup(ns, source, target)
+end
 
 {:ok, server} =
   Bandit.start_link(plug: Kitsunebi.HTTP.Router, ip: {127, 0, 0, 1}, port: 0, startup_log: false)
