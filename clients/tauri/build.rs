@@ -7,6 +7,7 @@ fn main() {
             "download_release",
             "release_lan",
             "cancel_release",
+            "release_cache",
             "shortcuts_listen",
             "shortcuts_sync",
             "shortcuts_set_paused",

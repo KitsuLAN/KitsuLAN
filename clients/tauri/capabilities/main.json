@@ -9,6 +9,7 @@
     "allow-download-release",
     "allow-release-lan",
     "allow-cancel-release",
+    "allow-release-cache",
     "allow-shortcuts-listen",
     "allow-shortcuts-sync",
     "allow-shortcuts-set-paused",

@@ -27,6 +27,7 @@ interface TabStripProps {
 	readonly slots: ShellState;
 	/** Узкий экран: сплита нет — нет и «Открыть рядом». */
 	readonly narrow: boolean;
+	readonly onDownloads?: () => void;
 	/** Начали или закончили тащить вкладку — края окон принимают её. */
 	readonly onDragTab: (tabId: string | null) => void;
 	/** Записать наборы в аккаунт места (Р192) — это делает окно места. */
@@ -54,7 +55,7 @@ function tooltip(tab: Tab, label: TabLabel | null, instanceName: string | null):
 	return [label?.title ?? tab.path, ...new Set(where)].join(' — ');
 }
 
-export function TabStrip({workspace, tabSets, slots, narrow, onDragTab, storeInAccount}: TabStripProps) {
+export function TabStrip({workspace, tabSets, slots, narrow, onDownloads, onDragTab, storeInAccount}: TabStripProps) {
 	const {workspace: state, counters} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const [menu, setMenu] = useState<TabMenu | null>(null);
@@ -250,6 +251,15 @@ export function TabStrip({workspace, tabSets, slots, narrow, onDragTab, storeInA
 							fill="currentColor"
 							d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"
 						/>
+					</svg>
+				</button>
+			)}
+			{onDownloads && (
+				<button type="button" className={styles.add} title={shellText.downloads}
+					aria-label={shellText.downloads} onClick={onDownloads}>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+						strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+						<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
 					</svg>
 				</button>
 			)}

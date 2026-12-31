@@ -146,6 +146,33 @@ impl Partial {
         Journal::open_compact(&self.chain_dir(), installation, key)
     }
 
+    // Only the four paths derived from a public object's cache key. Reject
+    // unexpected entries instead of following links or traversing arbitrary trees.
+    pub fn bytes(&self) -> Result<u64, Error> {
+        let mut bytes = 0u64;
+        for path in [&self.path, &self.tags, &self.chain_key(), &self.chain_dir()] {
+            let meta = match path.symlink_metadata() {
+                Ok(meta) => meta,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            };
+            if path == &self.chain_dir() && meta.is_dir() {
+                for entry in fs::read_dir(path)? {
+                    let meta = entry?.path().symlink_metadata()?;
+                    if !meta.is_file() {
+                        return Err(Error::Invalid);
+                    }
+                    bytes = bytes.checked_add(meta.len()).ok_or(Error::Invalid)?;
+                }
+            } else if meta.is_file() && path != &self.chain_dir() {
+                bytes = bytes.checked_add(meta.len()).ok_or(Error::Invalid)?;
+            } else {
+                return Err(Error::Invalid);
+            }
+        }
+        Ok(bytes)
+    }
+
     pub fn clear(&self) -> Result<(), Error> {
         self.clear_chain()?;
         self.clear_prefix()

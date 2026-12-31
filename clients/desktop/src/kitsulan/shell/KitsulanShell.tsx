@@ -25,11 +25,12 @@ import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
 import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import {ReleasePanel} from '@app/kitsulan/shell/ReleasePanel';
 import shellReleases from '@app/kitsulan/shell/ShellReleases';
 import shellPasskeys from '@app/kitsulan/shell/ShellPasskeys';
 import {receivePerf} from '@app/kitsulan/shell/ShellPerf';
-import shellShortcuts from '@app/kitsulan/shell/ShellShortcuts';
+import shellShortcuts, {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
@@ -50,7 +51,8 @@ import {useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from
 /** Уже этого колонка не помещается рядом с окном (порог телефона Fluxer). */
 const NARROW_QUERY = '(max-width: 639px)';
 
-const releaseIdentity = (slot: Slot) => JSON.stringify([slot.accountKey, slot.revision]);
+const releaseOwner = (slot: Slot) => JSON.stringify([slot.accountKey, slot.instanceUrl]);
+const releaseIdentity = (slot: Slot) => JSON.stringify([slot.accountKey, slot.instanceUrl, slot.revision]);
 
 const SHELL_LAYOUT = (defaultLayout as LayoutDocument).shell;
 const NO_DELTAS = new Map<string, number>();
@@ -108,6 +110,7 @@ export function KitsulanShell({
 	const narrow = useNarrow();
 	const listMode = narrow || state.presentation === 'list';
 	const signedIn = state.slots.some((slot) => slot.accountKey !== null);
+	const [centerSlot, setCenterSlot] = useState<string | null>(null);
 	const [adding, setAdding] = useState(false);
 	/** Место, которому выбирают другой сервер по «Сменить сервер» в его окне. */
 	const [choosing, setChoosing] = useState<string | null>(null);
@@ -147,11 +150,15 @@ export function KitsulanShell({
 		shellShortcuts.retain(slots);
 	}, [slotIdsKey]);
 	useLayoutEffect(() => {
-		shellReleases.retain(new Map(state.slots.map((slot) => [slot.id, releaseIdentity(slot)])));
+		shellReleases.initialize(getProtectedLocalStorage());
+		shellReleases.retain(
+			new Map(state.slots.map((slot) => [slot.id, releaseIdentity(slot)])),
+			new Map(state.slots.map((slot) => [slot.id, releaseOwner(slot)])),
+		);
 		shellReleases.setVisible(new Set(displayed));
 	}, [state.slots, displayedKey]);
 	useEffect(() => {
-		const releaseQueue = () => shellReleases.retain(new Map());
+		const releaseQueue = () => shellReleases.shutdown();
 		window.addEventListener('pagehide', releaseQueue);
 		return () => window.removeEventListener('pagehide', releaseQueue);
 	}, []);
@@ -198,6 +205,10 @@ export function KitsulanShell({
 					// Вышли из аккаунта — его наборов окно больше не знает.
 					if (message.type === 'signed-out') tabSets.accountReported(id, null);
 					slots.receive(id, message);
+					if (message.type === 'identity') {
+						const owner = slots.snapshot().slots.find((slot) => slot.id === id);
+						if (owner?.accountKey && owner.instanceUrl) shellReleases.identify(id, releaseIdentity(owner), releaseOwner(owner));
+					}
 				}
 				return;
 			}
@@ -231,6 +242,8 @@ export function KitsulanShell({
 	// Адресная строка — адрес активной вкладки, как в браузере: перезагрузка возвращает её же, а
 	// скопированный адрес ведёт на открытый канал.
 	const current = activeTab(tabs);
+	const downloadSlot = current?.slotId ?? state.activeId;
+	const toggleCenter = () => setCenterSlot((slot) => slot === downloadSlot ? null : downloadSlot);
 	useEffect(() => {
 		if (current !== null && `${location.pathname}${location.search}` !== current.path)
 			history.replaceState(history.state, '', current.path);
@@ -351,6 +364,7 @@ export function KitsulanShell({
 						tabSets={tabSets}
 						slots={state}
 						narrow={narrow}
+						onDownloads={nativeShell ? toggleCenter : undefined}
 						onDragTab={setDraggingTabId}
 						storeInAccount={(slotId) => post(slotId, {type: 'store-tab-sets', json: tabSets.accountPayload()})}
 					/>
@@ -373,7 +387,7 @@ export function KitsulanShell({
 				startPathOf={startPathOf}
 				register={register}
 			/>
-			<ReleasePanel slot={current?.slotId ?? state.activeId} />
+			<ReleasePanel key={downloadSlot} slot={downloadSlot} center={centerSlot === downloadSlot} toggle={toggleCenter} />
 			{shortcutsStatus?.hookError === 'permission' && (
 				<div className={styles.inputMonitoring} role="status">
 					<span>{shellText.inputMonitoring}</span>

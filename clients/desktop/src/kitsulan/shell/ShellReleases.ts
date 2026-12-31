@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type {FrameToShell, ReleaseResult, ShellToFrame} from '@app/kitsulan/shell/FrameProtocol';
 import {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
+import {ReleaseLog, ReleaseQueueStorage, type Entry, record, type Request, type SavedRelease} from './ReleaseQueueStorage';
 import {Channel, invoke} from '@tauri-apps/api/core';
 
 type Post = (slot: string, message: ShellToFrame) => void;
@@ -11,7 +12,6 @@ type Details = {
 	charged: number | null;
 };
 
-type Request = Extract<FrameToShell, {type: 'download-release'}>;
 type Status = 'queued' | 'running' | 'pausing' | 'paused' | 'cancelling' | 'finished';
 type Panel = {
 	slot: string;
@@ -24,6 +24,7 @@ type Panel = {
 	result: ReleaseResult | null;
 	status: Status;
 	priority: number;
+	restored: boolean;
 };
 type Job = {
 	panel: Panel;
@@ -37,7 +38,96 @@ type Job = {
 const emptyDetails = (): Details => ({phase: 'waiting', sources: [], charged: null});
 const byPriority = (a: Job, b: Job) => b.panel.priority - a.panel.priority;
 
-class ShellReleases {
+export class ShellReleases {
+	private storage?: ReleaseQueueStorage;
+	private readonly log = new ReleaseLog();
+	private readonly identities = new Map<string, string>();
+
+	history(slot: string) {
+		return this.log.list(slot, this.owners.get(slot));
+	}
+
+	clearHistory(slot: string) {
+		this.log.remove((entry) => entry.slot === slot);
+		for (const job of this.jobs) {
+			if (job.panel.slot === slot && job.panel.status === 'finished') this.forget(job);
+		}
+		this.publish(false);
+	}
+
+	hasPending(entry: Entry) {
+		return this.jobs.some(({panel, request}) =>
+			panel.slot === entry.slot && !panel.result && request.base === entry.file.base && request.hash === entry.file.hash,
+		);
+	}
+
+	retry(entry: Entry) {
+		const {slot, file, priority} = entry;
+		const identity = this.identities.get(slot);
+		if (!identity || !this.history(slot).includes(entry) || this.closing || this.hasPending(entry) ||
+			(this.visible && !this.visible.has(slot)) ||
+			this.jobs.filter((j) => !j.panel.result).length + this.waiting.length >= 32) return false;
+		const job = this.create(slot, identity, {...file, type: 'download-release', id: crypto.randomUUID()}, () => {});
+		job.panel.priority = priority;
+		this.pump();
+		return true;
+	}
+
+	async cache(entry: Entry, clear: boolean) {
+		if (!this.history(entry.slot).includes(entry) || this.hasPending(entry) || this.current) throw 'busy';
+		const {base, hash, name, size, update, ru} = entry.file;
+		return invoke<number>('release_cache', {slot: entry.slot, input: {base, hash, name, size, update, ru}, clear});
+	}
+	private waiting: SavedRelease[] = [];
+	private owners = new Map<string, string>();
+	private closing = false;
+
+	initialize(storage: Storage | null) {
+		if (!nativeShell || !storage || this.storage) return;
+		this.storage = new ReleaseQueueStorage(storage);
+		this.log.initialize(storage);
+		this.waiting = this.storage.read();
+	}
+
+	// Slot revisions are process-local. Persist only the stable account and server.
+	identify(slot: string, identity: string, owner: string) {
+		if (!nativeShell || this.closing) return;
+		// The frame can report its new account before React reconciles the slots.
+		// Never write the previous account's requests under the new owner.
+		this.dropStale((job) => job.panel.slot === slot && job.identity !== identity);
+		this.log.remove((e) => e.slot === slot && e.owner !== owner);
+		this.identities.set(slot, identity);
+		this.owners.set(slot, owner);
+		const rows = this.waiting.filter((r) => r.slot === slot && r.owner === owner);
+		this.waiting = this.waiting.filter((r) => r.slot !== slot);
+		for (const {file, priority, done} of rows) {
+			const request: Request = {...file, type: 'download-release', id: crypto.randomUUID()};
+			// A new frame has no outstanding promise for a restored request.
+			const job = this.create(slot, identity, request, () => {});
+			job.panel = {...job.panel, status: 'paused', restored: true, priority, done};
+		}
+		this.publish();
+	}
+
+	private save() {
+		if (!this.storage || this.closing) return;
+		const rows = [...this.waiting];
+		for (const job of this.jobs) {
+			const {slot, priority, done, status} = job.panel;
+			const owner = this.owners.get(slot);
+			if (!owner || status === 'finished' || (status === 'cancelling' && !job.keep)) continue;
+			const item = record({slot, owner, priority, done, file: job.request});
+			if (item) rows.push(item);
+		}
+		this.storage.write(rows);
+	}
+
+	shutdown() {
+		this.save();
+		this.closing = true;
+		this.retain(new Map());
+	}
+
 	private jobs: Job[] = [];
 	private current: Job | null = null;
 	private visible: Set<string> | null = null;
@@ -50,10 +140,11 @@ class ShellReleases {
 		};
 	};
 	snapshot = () => this.panels;
-	private publish() {
+	private publish(persist = true) {
+		if (persist) this.save();
 		this.panels = this.jobs
 			.filter((j) => !j.removed)
-			.sort(byPriority)
+			.sort((a, b) => Number(b === this.current) - Number(a === this.current) || byPriority(a, b))
 			.map((j) => ({...j.panel}));
 		for (const listener of this.listeners) listener();
 	}
@@ -87,10 +178,11 @@ class ShellReleases {
 			job.panel.status = 'pausing';
 			this.publish();
 			void invoke('cancel_release', {id, pause: true}).catch(() => {
-				if (this.current === job && job.panel.status === 'pausing') {
-					job.panel.status = 'running';
-					this.publish();
-				}
+				if (this.current !== job) return;
+				const cancelPending = job.panel.status === 'cancelling';
+				job.panel.status = 'running';
+				if (cancelPending) this.cancel(job, job.keep);
+				else this.publish();
 			});
 		}
 	}
@@ -135,11 +227,20 @@ class ShellReleases {
 			},
 		);
 	}
-	retain(identities: Map<string, string>) {
-		const stale = this.jobs.filter((job) => identities.get(job.panel.slot) !== job.identity);
+	retain(identities: Map<string, string>, owners?: Map<string, string>) {
+		if (owners) {
+			this.log.remove((entry) => owners.get(entry.slot) !== entry.owner);
+			for (const [slot, id] of this.identities) if (identities.get(slot) !== id) this.identities.delete(slot);
+			this.waiting = this.waiting.filter((r) => owners.get(r.slot) === r.owner);
+			for (const [slot, owner] of this.owners) if (owners.get(slot) !== owner) this.owners.delete(slot);
+		}
+		this.dropStale((job) => identities.get(job.panel.slot) !== job.identity);
+		this.publish();
+	}
+	private dropStale(predicate: (job: Job) => boolean) {
+		const stale = this.jobs.filter(predicate);
 		for (const job of stale) this.forget(job);
 		for (const job of stale) this.cancel(job, true);
-		this.publish();
 	}
 	setVisible(slots: Set<string>) {
 		this.visible = slots;
@@ -154,18 +255,24 @@ class ShellReleases {
 			return true;
 		}
 		if (message.type !== 'download-release') return false;
-		const {id, base, hash, size, name, ru} = message;
+		const {id, base, hash} = message;
 		const pending = this.jobs.filter((j) => j.panel.status !== 'finished');
 		const duplicate = pending.some(
 			(j) => j.panel.slot === slot && (j.request.id === id || (j.request.base === base && j.request.hash === hash)),
 		);
-		if (!nativeShell || !visible || duplicate || pending.length >= 32) {
+		if (!nativeShell || !visible || duplicate || this.closing || pending.length + this.waiting.length >= 32) {
 			post(slot, {type: 'release-result', id, result: !nativeShell || !visible ? 'failed' : 'busy'});
 			return true;
 		}
 		for (const job of this.jobs) if (job.panel.slot === slot && job.panel.status === 'finished') this.forget(job);
 		// The frame's request ID never grants access to a native paused selection.
-		this.jobs.push({
+		this.create(slot, identity, message, post);
+		this.pump();
+		return true;
+	}
+	private create(slot: string, identity: string, message: Request, post: Post) {
+		const {name, size, ru} = message;
+		const job: Job = {
 			identity,
 			request: message,
 			post,
@@ -182,20 +289,37 @@ class ShellReleases {
 				result: null,
 				status: 'queued',
 				priority: 0,
+				restored: false,
 				details: emptyDetails(),
 			},
-		});
-		this.pump();
-		return true;
+		};
+		this.jobs.push(job);
+		return job;
 	}
 	private finish(job: Job, result: ReleaseResult, summary?: Details) {
 		if (job === this.current) this.current = null;
 		if (!job.removed) {
 			const {slot} = job.panel;
+			if (job.keep && this.storage && result === 'cancelled') {
+				job.panel.status = 'paused';
+				job.panel.restored = true;
+				job.checkpoint = false;
+				job.keep = false;
+				job.post(slot, {type: 'release-result', id: job.request.id, result});
+				job.post = () => {};
+				this.pump();
+				return;
+			}
 			for (const other of this.jobs)
 				if (other.panel.slot === slot && other.panel.status === 'finished') this.forget(other);
 			job.panel.status = 'finished';
 			job.panel.result = result;
+			const owner = this.owners.get(slot);
+			if (owner) {
+				this.log.add({
+					slot, owner, priority: job.panel.priority, done: summary ? job.panel.size : job.panel.done, file: job.request,
+				}, result);
+			}
 			if (summary) {
 				job.panel.details = summary;
 				job.panel.done = job.panel.size;
@@ -220,6 +344,8 @@ class ShellReleases {
 		const resume = job.checkpoint;
 		job.checkpoint = false;
 		job.panel.status = 'running';
+		job.panel.restored = false;
+		if (!resume) job.panel.done = 0;
 		const initial = emptyDetails();
 		job.panel.details = initial;
 		job.post(slot, {type: 'release-running', id: job.request.id, running: true});
@@ -227,15 +353,16 @@ class ShellReleases {
 		const progress = new Channel<number>();
 		progress.onmessage = (done) => {
 			if (!live || job.removed) return;
+			const changed = Math.floor(job.panel.done / 1048576) !== Math.floor(done / 1048576);
 			job.panel.done = done;
-			this.publish();
+			this.publish(changed);
 			job.post(slot, {type: 'release-progress', id: job.request.id, done});
 		};
 		const details = new Channel<Details>();
 		details.onmessage = (value) => {
 			if (!live || job.removed) return;
 			job.panel.details = value;
-			this.publish();
+			this.publish(false);
 		};
 		void invoke<['full' | 'patch', Details]>('download_release', {
 			id,

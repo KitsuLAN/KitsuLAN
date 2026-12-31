@@ -27,7 +27,7 @@ const hooks = registerHooks({
 		return {url: 'data:text/javascript,' + encodeURIComponent(mocks.get(specifier)), shortCircuit: true};
 	},
 });
-const {default: shell} = await import('../src/kitsulan/shell/ShellReleases.ts');
+const {default: shell, ShellReleases} = await import('../src/kitsulan/shell/ShellReleases.ts');
 globalThis.window = new EventTarget();
 globalThis.localStorage = {getItem: () => null, setItem: () => {}};
 const {default: downloads} = await import('../src/kitsulan/downloads/ReleaseDownloads.ts');
@@ -200,7 +200,9 @@ test('cancelling a paused job removes its checkpoint without interrupting the ne
     shell.pause(first.args.id);
     first.reject('paused');
     await Promise.resolve();
+    shell.priority(first.args.id,1);
     shell.stop(first.args.id);
+    assert.equal(shell.snapshot()[0].name,'b');
     await Promise.resolve();
     assert.deepEqual(controls[1],{id:first.args.id,keepPartial:false});
     assert.equal(runs.length,2);
@@ -241,6 +243,32 @@ test('two files from one account keep separate promises across pause and resume'
     shell.retain(new Map());
 });
 
+test('a failed pause still dispatches cancellation requested while the pause was in flight', async () => {
+    const controls=[];
+    let active,failPause,finish;
+    globalThis.ipc=(cmd,args)=>{
+        if(cmd==='download_release'){
+            active=args;
+            return new Promise((_,reject)=>{finish=reject;});
+        }
+        controls.push(args);
+        if(args.pause)return new Promise((_,reject)=>{failPause=reject;});
+        return Promise.resolve();
+    };
+    shell.setVisible(new Set(['a']));
+    shell.receive('a',{type:'download-release',id:'1',base:'https://files.test',name:'test',hash:'a'.repeat(64),size:42,ru:false,update:false},()=>{},true);
+    active.details.onmessage({phase:'origin',sources:[],charged:null});
+    shell.pause(active.id);
+    shell.stop(active.id);
+    failPause('failed');
+    await Promise.resolve();
+    assert.deepEqual(controls,[{id:active.id,pause:true},{id:active.id,keepPartial:false}]);
+    finish('cancelled');
+    await Promise.resolve();
+    assert.equal(shell.snapshot()[0].result,'cancelled');
+    shell.retain(new Map());
+});
+
 test('queue is bounded, same-priority tasks stay FIFO and invisible accounts cannot start dialogs', async () => {
     const runs=[],posted=[];
     globalThis.ipc=(cmd,args)=>{
@@ -265,4 +293,170 @@ test('queue is bounded, same-priority tasks stay FIFO and invisible accounts can
     await Promise.resolve();
     assert.equal(shell.snapshot().length,0);
     assert.equal(runs.length,2);
+});
+
+function persistentQueue() {
+	const data = new Map();
+	const queueKey = 'kitsulan.shell.release-queue.v1';
+	const storage = {
+		getItem: (key) => data.get(key || queueKey) ?? null,
+		setItem: (key, value) => { data.set(key || queueKey, value); },
+		removeItem: (key) => { data.delete(key || queueKey); },
+	};
+	const start = () => {
+		const queue = new ShellReleases();
+		queue.initialize(storage);
+		return queue;
+	};
+	const add = (queue, id) => queue.receive('slot', {
+		type: 'download-release', id: 'secret-id-' + id, hash: id.repeat(64), size: 8388608,
+		base: 'https://files.test', name: id + '.pak', update: true, ru: true,
+		history: {release: 'pack', path: 'maps/a.pak', manifests: ['f'.repeat(64)], token: 'secret-token'},
+		dest: '/secret/path',
+	}, () => {}, true, 'live');
+	return {storage, start, add};
+}
+
+test('restart restores only confirmed owner, preserves FIFO, progress and priority without native permissions', async () => {
+	const {storage, start, add} = persistentQueue();
+	const runs = [];
+	globalThis.ipc = (cmd, args) => {
+		if (cmd === 'cancel_release') return Promise.resolve();
+		return new Promise((resolve) => runs.push({args, resolve}));
+	};
+	const first = start();
+	first.identify('slot', 'live', 'owner');
+	for (const id of ['a','b','c']) add(first, id);
+	first.priority(first.snapshot()[2].id, 1);
+	runs[0].args.details.onmessage({phase: 'lan', sources: [{label: 'secret-peer'}], charged: null});
+	runs[0].args.progress.onmessage(4194304);
+	const saved = storage.getItem();
+	assert.doesNotMatch(saved, /secret|sources|permission/);
+	first.shutdown();
+	assert.equal(storage.getItem(), saved);
+	const second = start();
+	second.retain(new Map([['slot', 'new']]), new Map([['slot', 'owner']]));
+	second.setVisible(new Set(['slot']));
+	assert.deepEqual(second.snapshot(), []);
+	second.identify('slot', 'new', 'owner');
+	second.identify('slot', 'new', 'owner');
+	const [c, a, b] = second.snapshot();
+	assert.deepEqual(second.snapshot().map(p => p.name), ['c.pak','a.pak','b.pak']);
+	assert.ok(second.snapshot().every(p => p.status === 'paused' && p.restored));
+	assert.equal(a.done, 4194304);
+	assert.equal(c.priority, 1);
+	assert.equal(runs.length, 1);
+	second.stop(b.id);
+	second.stop(c.id);
+	second.resume(a.id);
+	assert.equal(runs.length, 2);
+	assert.notEqual(runs[1].args.id, runs[0].args.id);
+	assert.equal(runs[1].args.resume, false);
+	assert.deepEqual(runs[1].args.history.manifests, ['f'.repeat(64)]);
+	runs[1].resolve(['full', {phase:'verify', sources:[], charged:null}]);
+	await Promise.resolve();
+	assert.equal(storage.getItem(), null);
+});
+
+test('bad storage, changed owner, logout and failed writes cannot start a download', () => {
+	const {storage, start, add} = persistentQueue();
+	globalThis.ipc = assert.fail;
+	const first = start();
+	first.setVisible(new Set());
+	first.identify('slot', 'live', 'owner');
+	add(first, 'a');
+	const saved = storage.getItem();
+	for (const value of ['{', '{}', '[null]', saved.replace('https://files.test', 'https://files.test?token=x')]) {
+		storage.setItem('', value);
+		const queue = start();
+		queue.identify('slot', 'live', 'owner');
+		assert.deepEqual(queue.snapshot(), []);
+	}
+	storage.setItem('', saved);
+	const changed = start();
+	changed.identify('slot', 'live', 'other');
+	assert.deepEqual(changed.snapshot(), []);
+	assert.equal(storage.getItem(), null);
+	storage.setItem('', saved);
+	start().retain(new Map(), new Map());
+	assert.equal(storage.getItem(), null);
+	storage.setItem = () => { throw new Error('quota'); };
+	add(first, 'b');
+	assert.equal(first.snapshot().length, 2);
+});
+
+test('a live account replacement cannot relabel a pending download before the next layout pass', () => {
+	const {storage, start, add} = persistentQueue();
+	const queue = start();
+	queue.setVisible(new Set());
+	queue.identify('slot', 'live', 'owner');
+	add(queue, 'a');
+	assert.ok(storage.getItem());
+	queue.identify('slot', 'replacement', 'another-owner');
+	assert.equal(storage.getItem(), null);
+	assert.deepEqual(queue.snapshot(), []);
+});
+
+test('history survives restart, retries once, and never forwards saved paths or stale account actions', async () => {
+	const {storage, start, add} = persistentQueue();
+	const runs = [], cache = [];
+	globalThis.ipc = (cmd, args) => {
+		if (cmd === 'release_cache') {
+			cache.push(args);
+			return Promise.resolve(args.clear ? 0 : 2048);
+		}
+		return new Promise((resolve, reject) => runs.push({args, resolve, reject}));
+	};
+	const first = start();
+	first.identify('slot', 'live', 'owner');
+	add(first, 'a');
+	runs[0].reject('integrity');
+	await Promise.resolve();
+	assert.doesNotMatch(storage.getItem('kitsulan.shell.release-history.v1'), /secret/);
+	first.shutdown();
+	const second = start();
+	assert.deepEqual(second.history('slot'), []);
+	second.identify('slot', 'live', 'owner');
+	const [entry] = second.history('slot');
+	assert.equal(entry.result, 'integrity');
+	assert.equal(await second.cache(entry, false), 2048);
+	assert.equal(await second.cache(entry, true), 0);
+	assert.equal(cache[1].input.dest, undefined);
+	assert.equal(second.retry(entry), true);
+	assert.equal(second.retry(entry), false);
+	await assert.rejects(second.cache(entry, true), (reason) => reason === 'busy');
+	assert.equal(runs.length, 2);
+	assert.equal(runs[1].args.resume, false);
+	assert.notEqual(runs[1].args.id, runs[0].args.id);
+	runs[1].resolve(['full', {phase:'verify', sources:[], charged:null}]);
+	await Promise.resolve();
+	assert.deepEqual(second.history('slot').map(e => e.result), ['full', 'integrity']);
+	second.identify('slot', 'new', 'other');
+	assert.deepEqual(second.history('slot'), []);
+	assert.equal(second.retry(entry), false);
+	await assert.rejects(second.cache(entry, true));
+	assert.equal(cache.length, 2);
+	assert.equal(storage.getItem('kitsulan.shell.release-history.v1'), null);
+});
+
+test('history is bounded, clearing it keeps the current queue and never removes cached bytes', async () => {
+	const {storage, start, add} = persistentQueue();
+	const queue = start();
+	queue.identify('slot', 'live', 'owner');
+	globalThis.ipc = (cmd) => {
+		assert.equal(cmd, 'download_release');
+		return Promise.reject('failed');
+	};
+	for (let i=0; i<32; i++) {
+		add(queue, 'a');
+		await Promise.resolve();
+	}
+	assert.equal(queue.history('slot').length, 30);
+	queue.setVisible(new Set());
+	add(queue, 'b');
+	queue.clearHistory('slot');
+	assert.equal(queue.history('slot').length, 0);
+	assert.equal(queue.snapshot()[0].status, 'queued');
+	assert.ok(storage.getItem());
+	assert.equal(storage.getItem('kitsulan.shell.release-history.v1'), null);
 });

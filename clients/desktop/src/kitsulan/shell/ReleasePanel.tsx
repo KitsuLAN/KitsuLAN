@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import downloads from '@app/kitsulan/shell/ShellReleases';
+import type {Entry} from './ReleaseQueueStorage';
 import {useState, useSyncExternalStore} from 'react';
 
 function bytes(n: number, ru: boolean) {
@@ -11,13 +12,19 @@ function bytes(n: number, ru: boolean) {
 		: (n / 1024 ** i).toLocaleString(ru ? 'ru' : 'en', {maximumFractionDigits: 2}) + ' ' + units[i];
 }
 
-export function ReleasePanel({slot}: {slot: string}) {
+export function ReleasePanel({slot, center = false, toggle}: {slot: string; center?: boolean; toggle?: () => void}) {
 	const items = useSyncExternalStore(downloads.subscribe, downloads.snapshot).filter((p) => p.slot === slot);
 	const item =
 		items.find((p) => ['running', 'pausing', 'cancelling'].includes(p.status)) ??
 		items.find((p) => !p.result) ??
 		items[0];
 	const [collapsed, setCollapsed] = useState<string | null>(null);
+	if (center && toggle) {
+		const history = downloads.history(slot);
+		return <ReleaseCenter slot={slot} toggle={toggle} history={history}
+			count={items.filter((p) => !p.result).length}
+			ru={item?.ru ?? history[0]?.file.ru ?? navigator.language.toLowerCase().startsWith('ru')} />;
+	}
 	if (!item) return null;
 	const {id, ru, name, size, done, details, result} = item;
 	const t = (a: string, b: string) => (ru ? a : b);
@@ -62,6 +69,7 @@ export function ReleasePanel({slot}: {slot: string}) {
 					<span aria-hidden="true">{folded ? '▸' : '▾'}</span> <span role="status">{status}</span>
 				</button>
 				<strong>{onlyQueue ? t('Очередь', 'Queue') + ' · ' + waiting.length : percent + '%'}</strong>
+				{toggle && <button type="button" onClick={toggle}>{t('История', 'History')}</button>}
 				{result && (
 					<button type="button" aria-label={t('Закрыть', 'Close')} onClick={() => downloads.dismiss(id)}>
 						×
@@ -133,12 +141,22 @@ export function ReleasePanel({slot}: {slot: string}) {
 							{t('Очередь', 'Queue')} · {waiting.length}
 						</strong>
 					)}
+					{waiting.some((p) => p.restored && p.status === 'paused') && (
+						<small>
+							{t(
+								'Восстановлено из очереди. Нажмите «Продолжить», чтобы проверить кеш и выбрать место сохранения. «Убрать» оставит кеш на диске.',
+								'Restored from the queue. Resume to check the cache and choose a destination. Remove keeps cached data.',
+							)}
+						</small>
+					)}
 					{waiting.map((p) => (
 						<div key={p.id} className={styles.releaseSource}>
 							<div className={styles.releaseRow}>
 								<bdi title={p.name}>{p.name}</bdi>
 								<small>
-									{p.status === 'paused' ? t('На паузе', 'Paused') + ' · ' : ''}
+									{p.status === 'paused' && (
+										<>{p.restored ? t('Восстановлено', 'Restored') : t('На паузе', 'Paused')} · </>
+									)}
 									{p.done ? fmt(p.done) + ' / ' : ''}
 									{fmt(p.size)}
 								</small>
@@ -160,7 +178,7 @@ export function ReleasePanel({slot}: {slot: string}) {
 									{p.status === 'paused' ? t('Продолжить', 'Resume') : t('Пауза', 'Pause')}
 								</button>
 								<button type="button" onClick={() => downloads.stop(p.id)}>
-									{t('Отменить', 'Cancel')}
+									{p.restored ? t('Убрать', 'Remove') : t('Отменить', 'Cancel')}
 								</button>
 							</div>
 						</div>
@@ -168,5 +186,94 @@ export function ReleasePanel({slot}: {slot: string}) {
 				</>
 			)}
 		</aside>
+	);
+}
+
+function ReleaseCenter({slot, toggle, history, count, ru}: {
+	slot: string; toggle: () => void; history: Entry[]; count: number; ru: boolean;
+}) {
+	const [confirm, setConfirm] = useState(false);
+	const t = (a: string, b: string) => ru ? a : b;
+	return (
+		<aside className={styles.releasePanel} aria-label={t('Загрузки', 'Downloads')}>
+			<div className={styles.releaseRow}>
+				<strong>{t('Загрузки', 'Downloads')}</strong>
+				{count > 0 && <button type="button" onClick={toggle}>{t('К очереди', 'Queue')} · {count}</button>}
+				<button type="button" onClick={toggle} aria-label={t('Закрыть', 'Close')}>×</button>
+			</div>
+			<small>{history.length ? t('Последние 30 загрузок на устройстве', 'Last 30 downloads on this device')
+				: t('История загрузок пуста', 'No download history')}</small>
+			{history.length > 0 && (
+				<div className={styles.releaseControls}>
+					{confirm && <small>{t('Файлы и кеш останутся на диске.', 'Files and cache will stay on disk.')}</small>}
+					<button type="button" onClick={() => {
+						if (confirm) downloads.clearHistory(slot);
+						setConfirm(!confirm);
+					}}>
+						{confirm ? t('Подтвердить', 'Confirm') : t('Очистить историю', 'Clear history')}
+					</button>
+					{confirm && <button type="button" onClick={() => setConfirm(false)}>{t('Отмена', 'Cancel')}</button>}
+				</div>
+			)}
+			{history.map((entry) => <HistoryRow key={entry.id} entry={entry} ru={ru} toggle={toggle} />)}
+		</aside>
+	);
+}
+
+function HistoryRow({entry, ru, toggle}: {entry: Entry; ru: boolean; toggle: () => void}) {
+	const [size, setSize] = useState<number | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [confirm, setConfirm] = useState(false);
+	const [error, setError] = useState('');
+	const t = (a: string, b: string) => ru ? a : b;
+	const results = {
+		full: t('Скачано', 'Downloaded'), patch: t('Обновлено · KND1', 'Updated · KND1'),
+		stale: t('Актуально', 'Up to date'), exists: t('Файл существует', 'File exists'),
+		integrity: t('Ошибка проверки', 'Verification failed'), failed: t('Ошибка', 'Failed'),
+		busy: t('Загрузчик занят', 'Busy'), cancelled: t('Отменено', 'Cancelled'),
+	};
+	const pending = downloads.hasPending(entry);
+	const cache = async (clear: boolean) => {
+		setBusy(true);
+		setConfirm(false);
+		setError('');
+		try {
+			setSize(await downloads.cache(entry, clear));
+		} catch (reason) {
+			setError(reason === 'busy' ? t('Дождитесь окончания передачи.', 'Wait for the transfer to finish.')
+				: t('Кеш недоступен.', 'Cache unavailable.'));
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<div className={styles.releaseSource}>
+			<div className={styles.releaseRow}>
+				<bdi title={entry.file.name}>{entry.file.name}</bdi>
+				<small>{bytes(entry.file.size, ru)}</small>
+			</div>
+			<small>{results[entry.result]} · {new Date(entry.at).toLocaleString(ru ? 'ru' : 'en', {dateStyle:'short', timeStyle:'short'})}</small>
+			<div className={styles.releaseControls}>
+				{!['full', 'patch', 'stale'].includes(entry.result) && (
+					<button type="button" disabled={pending || busy} onClick={() => {
+						if (downloads.retry(entry)) toggle();
+						else setError(t('Не удалось добавить в очередь.', 'Could not queue download.'));
+					}}>{pending ? t('В очереди', 'Queued') : t('Повторить', 'Retry')}</button>
+				)}
+				{!confirm && <button type="button" disabled={busy || pending} onClick={() => void cache(false)}>
+					{t('Кеш', 'Cache')} · {busy ? '…' : size === null ? t('Проверить', 'Check') : bytes(size, ru)}
+				</button>}
+				{!!size && !pending && !busy && (
+					<>
+						{confirm && <small>{t('Удалить данные докачки этого файла?', 'Delete resume data for this file?')}</small>}
+						<button type="button" onClick={() => confirm ? void cache(true) : setConfirm(true)}>
+							{confirm ? t('Удалить', 'Delete') : t('Очистить кеш', 'Clear cache')}
+						</button>
+					</>
+				)}
+				{confirm && <button type="button" onClick={() => setConfirm(false)}>{t('Отмена', 'Cancel')}</button>}
+			</div>
+			{error && <small role="alert">{error}</small>}
+		</div>
 	);
 }

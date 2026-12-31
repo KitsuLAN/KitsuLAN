@@ -993,6 +993,62 @@ pub(crate) async fn download_release(
     result.map_err(|_| "failed")?
 }
 
+// Serialize maintenance with the start of a transfer, including native
+// dialogs. A paused transfer still owns its checkpoint and the shared lease.
+fn inspect_cache(
+    state: &Downloads,
+    dir: &Path,
+    slot: &str,
+    input: &Download,
+    clear: bool,
+) -> Result<u64, &'static str> {
+    let base = endpoint(&input.base).map_err(|_| "invalid")?;
+    let root = *blake3::Hash::from_hex(&input.hash)
+        .map_err(|_| "invalid")?
+        .as_bytes();
+    if input.size == 0 || input.size > MAX_SIZE {
+        return Err("invalid");
+    }
+    let active = state.active.lock().unwrap();
+    if active.is_some() {
+        return Err("busy");
+    }
+    let paused = state.paused.lock().unwrap();
+    let cache = match paused.values().next() {
+        Some(job) => job.cache.sibling(dir, slot, &base, root, input.size),
+        None => Partial::open(dir, slot, &base, root, input.size).map_err(|_| "busy")?,
+    };
+    if paused.values().any(|job| job.cache.same_file(&cache)) {
+        return Err("busy");
+    }
+    let bytes = cache.bytes().map_err(|_| "failed")?;
+    if clear {
+        cache.clear().map_err(|_| "failed")?;
+        return Ok(0);
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub(crate) async fn release_cache(
+    app: tauri::AppHandle,
+    slot: String,
+    input: Download,
+    clear: bool,
+) -> Result<u64, &'static str> {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app
+            .path()
+            .app_cache_dir()
+            .map_err(|_| "failed")?
+            .join("public-releases-v1");
+        inspect_cache(&app.state::<Downloads>(), &dir, &slot, &input, clear)
+    })
+    .await
+    .map_err(|_| "failed")?
+}
+
 #[tauri::command]
 pub(crate) fn cancel_release(
     state: State<'_, Downloads>,
@@ -1041,6 +1097,32 @@ fn control(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maintenance_respects_cache_lease_and_slot_and_never_touches_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = Downloads::default();
+        let file = Download {
+            hash: "01".repeat(32),
+            size: 3,
+            base: "https://example.test".into(),
+            name: "saved".into(),
+            update: false,
+            ru: false,
+        };
+        let saved = dir.path().join("saved");
+        fs::write(&saved, b"saved").unwrap();
+        let cache = Partial::open(dir.path(), "a", &file.base, [1; 32], 3).unwrap();
+        cache.writer(0).unwrap().push(b"abc").unwrap();
+        let inspect = |slot, clear| inspect_cache(&state, dir.path(), slot, &file, clear);
+        assert_eq!(inspect("a", true), Err("busy"));
+        drop(cache);
+        assert_eq!(inspect("b", true), Ok(0));
+        assert!(inspect("a", false).unwrap() >= 3);
+        assert_eq!(inspect("a", true), Ok(0));
+        assert_eq!(inspect("a", false), Ok(0));
+        assert_eq!(fs::read(saved).unwrap(), b"saved");
+    }
 
     #[test]
     fn speeds_are_local_bounded_and_expire() {
