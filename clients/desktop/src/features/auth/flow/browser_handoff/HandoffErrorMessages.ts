@@ -7,7 +7,7 @@ import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 
 const HANDOFF_LOCKOUT_FALLBACK_SECONDS = 900;
-const DESKTOP_HANDOFF_HTTP_STATUS_PATTERN = /failed with HTTP \d{3}/u;
+const DESKTOP_HANDOFF_HTTP_STATUS_PATTERN = /failed with HTTP (\d{3})\b/u;
 
 const HANDOFF_ATTEMPTS_EXCEEDED_DESCRIPTOR = msg({
 	message: 'Too many attempts from your network. Try again in {minutes, plural, one {# minute} other {# minutes}}.',
@@ -33,8 +33,9 @@ export function resolveHandoffErrorMessage(i18n: I18n, error: unknown): string |
 	}
 }
 
-export function handoffReachedServer(error: unknown): boolean {
-	return (
-		error instanceof HttpError || (error instanceof Error && DESKTOP_HANDOFF_HTTP_STATUS_PATTERN.test(error.message))
-	);
+// RestBridge also wraps network failures in HttpError (5xx). A timeout is not a rejection either.
+export function isHandoffRejection(error: unknown): boolean {
+	if (!(error instanceof Error)) return false;
+	const status = error instanceof HttpError ? error.status : Number(DESKTOP_HANDOFF_HTTP_STATUS_PATTERN.exec(error.message)?.[1]);
+	return status >= 400 && status < 500 && status !== 408;
 }

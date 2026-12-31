@@ -5,7 +5,6 @@ import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChange
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
-import {AgeRangeSection} from '@app/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection';
 import styles from '@app/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.module.css';
 import {shouldShowDirectMessageSettings} from '@app/features/user/components/settings_utils/SettingsVisibility';
 import UserSettings from '@app/features/user/state/UserSettings';
@@ -300,9 +299,6 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.sensitive-content-choice-row.set-guild-filter"
 				/>
 			</div>
-			{currentUser?.hasAgeRange && (
-				<AgeRangeSection data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.age-range-section" />
-			)}
 		</div>
 	);
 });

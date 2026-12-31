@@ -4021,11 +4021,6 @@ msgstr "Разрешите {PRODUCT_NAME} доступ к микрофону. П
 msgid "Allow {productName} under Screen Recording in System Settings. If it is already allowed, relaunch {productName2} so macOS applies it."
 msgstr "Разрешите {productName} в разделе «Запись экрана» в «Системных настройках». Если разрешение уже предоставлено, перезапустите {productName2}, чтобы macOS применила его."
 
-#. Switch in the sensitive content settings. Turns on 18+ communities and channels and the "Show" sensitive media option in the Fluxer app for iPhone and iPad.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
-msgid "Allow 18+ content on iPhone and iPad"
-msgstr "Разрешить контент 18+ на iPhone и iPad"
-
 #. Private thread setting that lets non-moderators add other members.
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
 msgid "Allow anyone to invite"
@@ -18783,11 +18778,6 @@ msgstr "Позволяет другим видеть вас на видео."
 msgid "Lets push-to-talk and keybinds work in other apps."
 msgstr "Позволяет использовать режим рации и сочетания клавиш в других приложениях."
 
-#. Helper text under the "Allow 18+ content on iPhone and iPad" switch. "Show" is the sensitive media option name and must match its translation.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
-msgid "Lets you open communities and channels marked 18+ in the Fluxer app for iPhone and iPad, and choose \"Show\" for sensitive media there. You can only change this on the web or on desktop."
-msgstr "Позволяет открывать сообщества и каналы с отметкой 18+ в приложении Fluxer для iPhone и iPad и выбирать там «Показывать» для деликатных медиа. Изменить это можно только в веб-версии или на компьютере."
-
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 msgid "Lets you reset your password if you forget it."
 msgstr "Позволяет сбросить пароль, если вы его забудете."
@@ -19633,11 +19623,6 @@ msgstr "NSFW здесь не разрешён"
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/MatureContentSection.tsx
 msgid "Mature content override"
 msgstr "Переопределение возрастного ограничения"
-
-#. Label in the sensitive content settings, shown when mature content was unlocked in the Fluxer app for iPhone, iPad or Android, where the Apple or Google account confirmed that the person is an adult.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Mature content unlocked in the Fluxer app"
-msgstr "Содержимое NSFW открыто в приложении Fluxer"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Short label in the mature media gate details modal. Keep it concise.
@@ -25647,7 +25632,6 @@ msgstr "Запоминать размер и положение окна"
 #: src/features/guild/components/modals/guild_tabs/GuildVanityURLTab.tsx
 #: src/features/ui/action_menu/GroupDMContextMenu.tsx
 #: src/features/ui/action_menu/UserContextMenu.tsx
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 #: src/features/webhook/components/WebhookListItem.tsx
 msgid "Remove"
@@ -25701,11 +25685,6 @@ msgstr "Удалить все реакции {emojiNameWithColons} с этого
 #: src/features/channel/components/MessageActionUtils.tsx
 msgid "Remove all reactions"
 msgstr "Удалить все реакции"
-
-#. Button in the sensitive content settings that opens a confirmation to remove the mature content unlock that came from the Fluxer app for iPhone, iPad or Android.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Remove app unlock"
-msgstr "Снять открытие в приложении"
 
 #. Button or menu action label in the channel attachment area. Keep it concise. Keep the tone plain and specific.
 #: src/features/channel/components/ChannelAttachmentArea.tsx
@@ -25880,11 +25859,6 @@ msgstr "Убрать спойлер"
 #: src/features/channel/components/ChannelStickersArea.tsx
 msgid "Remove sticker"
 msgstr "Удалить стикер"
-
-#. Title of the confirmation shown before removing the mature content unlock that came from the Fluxer app for iPhone, iPad or Android.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Remove the app unlock?"
-msgstr "Снять открытие в приложении?"
 
 #. Error message in the linked accounts tab. Keep the tone plain and specific.
 #: src/features/user/components/modals/tabs/LinkedAccountsTab.tsx
@@ -35883,11 +35857,6 @@ msgstr "Использовать стикеры из других сообщес
 msgid "Use the desktop app theme for this account"
 msgstr "Использовать тему приложения для компьютера для этого аккаунта"
 
-#. Accessible label for the official Fluxer instance option.
-#: src/features/auth/flow/instance_selector/InstancePickerRows.tsx
-msgid "Use the official Fluxer instance"
-msgstr "Использовать официальный сервер Fluxer"
-
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
 msgid "Use the operating system's window chrome"
@@ -37073,20 +37042,10 @@ msgstr "Не удалось прочитать файл CSS."
 msgid "We couldn't read this theme. It may be corrupted or invalid."
 msgstr "Не удалось прочитать эту тему. Возможно, она повреждена или недействительна."
 
-#. Error shown when removing the mature content unlock from the Fluxer app fails.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We couldn't remove the app unlock. Please try again."
-msgstr "Не удалось снять открытие в приложении. Попробуйте снова."
-
 #. Error message after saving a theme failed in Settings > Themes or the quick CSS editor window.
 #: src/features/theme_settings/utils/ThemeSettingsErrorModal.ts
 msgid "We couldn't save that theme."
 msgstr "Не удалось сохранить тему."
-
-#. Body of the confirmation shown before removing the mature content unlock from the Fluxer app for iPhone, iPad or Android. App Attest is an Apple product name and stays in English.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. If this is how you unlocked mature content, 18+ content in the UK and Brazil stays locked until you unlock it again in the app. The app may unlock it again later if your Apple or Google account still shares this with Fluxer."
-msgstr "Мы удалим то, чем поделился ваш аккаунт Apple или Google, время получения и ключи App Attest ваших устройств Apple. Если содержимое NSFW было открыто так, контент 18+ в Великобритании и Бразилии останется закрытым, пока вы снова не откроете его в приложении. Приложение может открыть его снова позже, если ваш аккаунт Apple или Google всё ещё делится этим с Fluxer."
 
 #: src/features/auth/components/modals/BackupCodesModal.tsx
 msgid "We recommend saving these codes now so that you don't get locked out of your account."
@@ -37944,11 +37903,6 @@ msgstr "Вы можете изменить это в любое время в н
 msgid "You can close this modal. The import will continue in the background."
 msgstr "Можете закрыть это окно. Импорт продолжится в фоновом режиме."
 
-#. Nagbar body shown on every device, telling people that the Fluxer app for phones and tablets can be installed from the App Store and Google Play. Two buttons with the store names follow it. {appStore} is the store brand name App Store and {googlePlay} is the store brand name Google Play, both must stay as is. Keep Fluxer, iPhone, iPad and Android untranslated. Keep the tone calm and plain.
-#: src/features/app/components/layout/app_layout/nagbars/MobileAppNagbar.tsx
-msgid "You can get the Fluxer app for iPhone, iPad and Android on the {appStore} and {googlePlay}."
-msgstr "Приложение Fluxer для iPhone, iPad и Android есть в {appStore} и {googlePlay}."
-
 #: src/features/theme/components/modals/BackgroundImageGalleryModal.tsx
 msgid "You can only have one custom background on the free tier. Picking a new one will replace your existing background."
 msgstr "В бесплатной версии можно использовать только один пользовательский фон. Выбор нового фона заменит текущий."
@@ -38449,11 +38403,6 @@ msgstr "Это имя пользователя нужно для входа. В�
 #: src/features/auth/components/modals/SudoSsoReauth.tsx
 msgid "You signed in to a different account. Sign in with the account you're using here."
 msgstr "Вы вошли в другой аккаунт. Войдите в аккаунт, который используете здесь."
-
-#. Helper text under "Mature content unlocked in the Fluxer app" in the sensitive content settings.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "You unlocked mature content in the Fluxer app for iPhone, iPad or Android, where your Apple or Google account confirmed that you're an adult. This lets you see 18+ content in the UK and Brazil. It doesn't change your date of birth."
-msgstr "Вы открыли содержимое NSFW в приложении Fluxer для iPhone, iPad или Android, где ваш аккаунт Apple или Google подтвердил, что вы взрослый. Так вам виден контент 18+ в Великобритании и Бразилии. Дата рождения от этого не меняется."
 
 #. Voice chat status tooltip for the current user. A moderator deafened them so they cannot hear voice chat.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts

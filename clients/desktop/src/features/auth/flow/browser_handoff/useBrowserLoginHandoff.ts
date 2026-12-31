@@ -12,7 +12,7 @@ import type {
 } from '@app/features/auth/flow/browser_handoff/BrowserLoginHandoffTransport';
 import {resolveBrowserLoginHandoffTransport} from '@app/features/auth/flow/browser_handoff/BrowserLoginHandoffTransport';
 import {
-	handoffReachedServer,
+	isHandoffRejection,
 	resolveHandoffErrorMessage,
 } from '@app/features/auth/flow/browser_handoff/HandoffErrorMessages';
 import {SSO_START_QUERY_PARAM} from '@app/features/auth/flow/SsoAutoStart';
@@ -392,10 +392,10 @@ export function useBrowserLoginHandoff({
 				}
 			} catch (caught) {
 				consecutiveErrors += 1;
-				const reachedServer = handoffReachedServer(caught);
+				const rejected = isHandoffRejection(caught);
 				if (!disposed) {
 					setError(
-						caught instanceof HttpError
+						rejected && caught instanceof HttpError
 							? (resolveHandoffErrorMessage(i18nRef.current, caught) ?? getAuthErrorMessage(caught, i18nRef.current))
 							: null,
 					);
@@ -404,7 +404,7 @@ export function useBrowserLoginHandoff({
 					keepPolling = false;
 					if (!disposed) {
 						setStopReason(
-							reachedServer ? BrowserLoginHandoffStopReason.REJECTED : BrowserLoginHandoffStopReason.UNREACHABLE,
+							rejected ? BrowserLoginHandoffStopReason.REJECTED : BrowserLoginHandoffStopReason.UNREACHABLE,
 						);
 						setHasStoppedWaiting(true);
 					}

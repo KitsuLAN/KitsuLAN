@@ -108,7 +108,7 @@ def main():
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "*.ts", "*.tsx"], cwd=SRC)
     for name in tracked.decode().split("\0"):
         path = SRC / name
-        if path.suffix in (".ts", ".tsx") and not path.name.endswith(".d.ts"):
+        if path.is_file() and path.suffix in (".ts", ".tsx") and not path.name.endswith(".d.ts"):
             for key, method in references(path.read_text()):
                 refs[key].add(name)
                 methods[key].add(method)
