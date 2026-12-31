@@ -1,0 +1,10 @@
+# Для внутреннего ACME на Debian. А3 переносит только уже подключённый набор CA.
+services:
+  edge:
+    volumes:
+      - type: bind
+        source: /etc/ssl/certs/ca-certificates.crt
+        target: /etc/ssl/certs/ca-certificates.crt
+        read_only: true
+        bind:
+          create_host_path: false

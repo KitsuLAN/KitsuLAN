@@ -11,6 +11,17 @@ def snapshot(identifier, time, host="kitsulan", tag="kitsulan"):
 
 
 class RecoveryTest(unittest.TestCase):
+    @patch.object(recovery, "ensure_empty")
+    @patch.object(recovery, "run")
+    @patch.object(recovery, "docker", side_effect=RuntimeError("stop before creating containers"))
+    def test_restore_with_host_ca_is_opt_in(self, docker, run, ensure_empty):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), self.assertRaisesRegex(RuntimeError, "stop before"):
+                recovery.restore({"name": "test"}, "sha", "latest", edge_host_ca=enabled)
+            extra = ("-f", "deploy/compose.host-ca.yaml") if enabled else ()
+            docker.assert_called_with("compose", "-f", "deploy/compose.yaml", "--profile", "backup",
+                                      *extra, "create", "--no-build", *sorted(recovery.REQUIRED))
+
     @patch.object(recovery, "docker")
     def test_swarm_restore_requires_confirmation(self, docker):
         for result in ("", "OK", "SWARM_OK 8\nfailed"):

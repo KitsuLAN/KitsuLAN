@@ -31,6 +31,8 @@ if [ ! -e "$dir" ]; then
   docker build -f Dockerfile.web --build-arg CLIENT_BUILD="$build" --build-arg KITSULAN_BUILD_NUMBER="$(git rev-list --count HEAD)" \
     --output "type=local,dest=$stage/dist" - < "$stage/context.tar"
   valid_web "$stage/dist" || { echo "web.sh: неполная сборка клиента" >&2; exit 1; }
+  # Экспорт BuildKit может оставить корень статики доступным только владельцу.
+  chmod 755 "$stage/dist"
   mv "$stage/dist" "$dir"
 fi
 valid_web "$dir" || { echo "web.sh: повреждена сборка $dir" >&2; exit 1; }

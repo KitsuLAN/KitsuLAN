@@ -48,7 +48,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
 
 # install build dependencies
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends build-essential git \
+  && apt-get install -y --no-install-recommends build-essential git curl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 # prepare build dir
@@ -74,7 +74,16 @@ RUN mkdir config
 # to be re-compiled.
 COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
 # Tailwind для стилей панели администратора (Р298) — отдельная программа под эту платформу.
-RUN mix assets.setup
+# На Debian amd64 в homelab загрузчик Erlang отклонял цепочку GitHub.
+# Версия и контрольная сумма соответствуют бинарнику из проверенной сборки LAN.
+RUN set -eu; if [ "$(dpkg --print-architecture)" = amd64 ]; then \
+      target=_build/tailwind-linux-x64-4.3.5; \
+      mkdir -p _build; \
+      curl --proto '=https' -fsSL --retry 2 -o "$target" \
+        https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64; \
+      echo "e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc  $target" | sha256sum -c -; \
+      chmod 755 "$target"; \
+    fi; mix assets.setup
 
 # Код контракта — зависимость по пути: меняется чаще всего, поэтому после загрузок.
 COPY packages/proto_ex/lib /src/packages/proto_ex/lib

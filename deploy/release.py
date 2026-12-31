@@ -18,6 +18,7 @@ STORE = DEPLOY / "pre-update"
 PENDING = STORE / "pending.json"
 LAST = STORE / "last.json"
 REQUIRED = {"core", "postgres", "edge", "kitsunebi", "kitsunebi-peer", "livekit"}
+HOST_CA = "/etc/ssl/certs/ca-certificates.crt"
 
 
 def require(ok, message):
@@ -135,6 +136,16 @@ def volumes(items):
         require(volume["Driver"] == "local" and not volume["Options"], "Нужны локальные тома Docker")
         result[volume["Name"]] = key
     return {key: name for name, key in result.items()}
+
+
+def edge_overlays(edge):
+    """Сохранить существующий системный набор CA, не исполняя сторонний Compose-файл."""
+    for mount in edge["Mounts"]:
+        if mount["Destination"] == HOST_CA:
+            require(mount["Type"] == "bind" and mount["Source"] == HOST_CA and mount["RW"] is False,
+                    "Нестандартное подключение сертификатов Angie. Проверьте конфигурацию до обновления")
+            return ("-f", "deploy/compose.host-ca.yaml")
+    return ()
 
 
 def volume_pairs(old, new):
@@ -273,6 +284,7 @@ def update(args):
             and all(c["State"]["Status"] == "running" for c in old.values()),
             "Проверьте состав и состояние сервисов одиночной установки")
     current = ids(old)
+    overlays = edge_overlays(old["edge"])
     for service, destination in (("core", "/client"), ("edge", "/srv/client")):
         require(any(m["Destination"] == destination and m["Type"] == "bind"
                     and Path(m["Source"]).resolve() == (DEPLOY / "web" / before).resolve()
@@ -298,11 +310,12 @@ def update(args):
     run("deploy/web.sh", env=dict(env, KITSULAN_WEB_ENV=str(staged)))
     require(not containers(candidate) and not docker("volume", "ls", "-q", "--filter",
             "name=^" + candidate + "_", capture=True), "Проект уже занят")
-    docker("compose", "-p", candidate, "--env-file", str(staged), "-f", "deploy/compose.yaml",
+    docker("compose", "-p", candidate, "--env-file", str(staged), "-f", "deploy/compose.yaml", *overlays,
            "create", "--no-build", *old, env=env)
     new = containers(candidate)
     require(new.keys() == old.keys() and all(c["State"]["Status"] == "created" for c in new.values()),
             "Неожиданный состав новой установки")
+    require(edge_overlays(new["edge"]) == overlays, "Изменилось подключение сертификатов Angie")
     pairs = volume_pairs(old, new)
     target = ids(new)
     state["new"] = target

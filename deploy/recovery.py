@@ -74,14 +74,15 @@ def verify_swarm(core):
     print("Сверены поколения и пропуска", result.strip().split()[-1], flush=True)
 
 
-def restore(config, revision, wanted):
+def restore(config, revision, wanted, *, edge_host_ca=False):
     started = time.monotonic()
     require(wanted == "latest" or re.fullmatch(r"[a-f0-9]{8,64}", wanted), "Нужен ID снимка или latest")
     ensure_empty(config)
     run("deploy/build.sh", env=dict(os.environ, COMPOSE_PROFILES="backup"))
     run("deploy/web.sh")
     ensure_empty(config)
-    compose("create", "--no-build", *sorted(REQUIRED))
+    overlays = ("-f", "deploy/compose.host-ca.yaml") if edge_host_ca else ()
+    compose(*overlays, "create", "--no-build", *sorted(REQUIRED))
     target = ids(containers(config["name"]))
     require(target.keys() == REQUIRED, "Неожиданный состав установки")
     rows = json.loads(backup("restic", "snapshots", "--json", "--host", "kitsulan",
@@ -113,6 +114,8 @@ def main():
     commands.add_parser("enable")
     restore_parser = commands.add_parser("restore")
     restore_parser.add_argument("--snapshot", default="latest")
+    restore_parser.add_argument("--edge-host-ca", action="store_true",
+                                help="подключить системные сертификаты Debian к Angie для внутреннего ACME")
     restore_parser.add_argument("--isolated", action="store_true", required=True,
                                 help="подтверждаю изоляцию VM от пользователей и внешних интеграций")
     args = parser.parse_args()
@@ -131,7 +134,7 @@ def main():
         if args.action == "enable":
             enable(config, revision)
         else:
-            restore(config, revision, args.snapshot)
+            restore(config, revision, args.snapshot, edge_host_ca=args.edge_host_ca)
 
 
 if __name__ == "__main__":

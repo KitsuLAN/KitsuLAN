@@ -34,6 +34,16 @@ class ReleaseTest(unittest.TestCase):
         docker.assert_not_called()
         self.assertFalse(release.PENDING.exists())
 
+    def test_edge_preserves_only_existing_read_only_host_ca(self):
+        mounts = [{"Destination": "/srv/client", "Type": "bind"}]
+        self.assertEqual(release.edge_overlays({"Mounts": mounts}), ())
+        ca = dict(Destination=release.HOST_CA, Source=release.HOST_CA, Type="bind", RW=False)
+        self.assertEqual(release.edge_overlays({"Mounts": mounts + [ca]}),
+                         ("-f", "deploy/compose.host-ca.yaml"))
+        for change in (dict(RW=True), dict(Source="/tmp/other"), dict(Type="volume")):
+            with self.subTest(change=change), self.assertRaisesRegex(RuntimeError, "сертификатов"):
+                release.edge_overlays({"Mounts": [dict(ca, **change)]})
+
     def test_warning_interrupted(self):
         release.phase(dict(self.state, notice="1:2:"), "warning")
         with patch.object(release, "restore_notice") as notice:
