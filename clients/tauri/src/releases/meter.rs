@@ -25,15 +25,17 @@ struct Source {
 
 #[derive(Default)]
 pub(super) struct Meter {
+    pub limits: super::pacing::Limits,
     state: RefCell<Snapshot>,
     last: RefCell<Option<Instant>>,
     channel: Option<Channel<Snapshot>>,
 }
 
 impl Meter {
-    pub fn new(channel: Channel<Snapshot>) -> Self {
+    pub fn new(channel: Channel<Snapshot>, limits: super::pacing::Limits) -> Self {
         Self {
             channel: Some(channel),
+            limits,
             ..Default::default()
         }
     }

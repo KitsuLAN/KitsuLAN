@@ -3,6 +3,7 @@
 pub(crate) mod lan;
 mod meter;
 use meter::{Meter, Snapshot};
+mod pacing;
 mod partial;
 use kitsunebi_http::{
     Access, Client, Error, InstallOptions,
@@ -484,6 +485,8 @@ impl Transfer<'_> {
         self.meter.phase(kind);
         self.meter.sample(kind, &origin, 0, Duration::ZERO, false);
         let started = Instant::now();
+        let mut pacing = pacing::Pacer::new(self.meter.limits.origin);
+        let mut charged = 0;
         let execution = exec.execute_routed(
             &plan,
             route,
@@ -492,6 +495,17 @@ impl Transfer<'_> {
             |_, slice, bytes| {
                 if slice.offset != written {
                     return Err(Error::Integrity);
+                }
+                // KND1 can produce gigabytes from a small body. Only charge
+                // network reads here; reconcile the patch cost after execution.
+                if self.meter.limits.origin != 0 {
+                    let total = if planned_patch {
+                        session.stats().response_bytes
+                    } else {
+                        written - offset + bytes.len() as u64
+                    };
+                    pacing.charge(total.saturating_sub(charged), self.cancel)?;
+                    charged = total;
                 }
                 output.push(bytes)?;
                 written += bytes.len() as u64;
@@ -504,6 +518,9 @@ impl Transfer<'_> {
                 Ok(())
             },
         );
+        if planned_patch && execution.is_ok() && self.meter.limits.origin != 0 {
+            pacing.charge(report.charged.saturating_sub(charged), self.cancel)?;
+        }
         let elapsed = started.elapsed();
         self.meter
             .sample(kind, &origin, written - offset, elapsed, execution.is_err());
@@ -652,7 +669,9 @@ fn choose_and_run(
     }
     let ru = input.ru;
     let key = format!("{slot}\0{base}");
-    let rate = state.speeds.lock().unwrap().rate(&key);
+    let rate = meter
+        .limits
+        .origin_rate(state.speeds.lock().unwrap().rate(&key));
     let mut local = config
         .as_deref()
         .and_then(|dir| lan::Sources::load(dir, &slot, &state.speeds));
@@ -921,7 +940,7 @@ fn choose_and_run(
             }
         }
     })?;
-    if !receipt.patch && receipt.origin_bytes > 0 {
+    if meter.limits.origin == 0 && !receipt.patch && receipt.origin_bytes > 0 {
         state
             .speeds
             .lock()
@@ -941,6 +960,7 @@ pub(crate) async fn download_release(
     progress: Channel<u64>,
     details: Channel<Snapshot>,
     resume: Option<bool>,
+    limits: Option<pacing::Limits>,
 ) -> Result<(&'static str, Snapshot), &'static str> {
     use tauri::Manager;
     let state = app.state::<Downloads>();
@@ -966,7 +986,7 @@ pub(crate) async fn download_release(
             .app_cache_dir()
             .map_err(|_| "failed")?
             .join("public-releases-v1");
-        let meter = Meter::new(details);
+        let meter = Meter::new(details, limits.unwrap_or_default());
         let result = choose_and_run(
             handle
                 .path()
@@ -1027,6 +1047,62 @@ fn inspect_cache(
         return Ok(0);
     }
     Ok(bytes)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Protected {
+    slot: String,
+    base: String,
+    hash: String,
+    size: u64,
+}
+
+#[tauri::command]
+pub(crate) async fn release_cache_budget(
+    app: tauri::AppHandle,
+    protected: Vec<Protected>,
+    limit: u64,
+    trim: bool,
+) -> Result<u64, &'static str> {
+    use tauri::Manager;
+    if protected.len() > 32 {
+        return Err("invalid");
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app
+            .path()
+            .app_cache_dir()
+            .map_err(|_| "failed")?
+            .join("public-releases-v1");
+        let state = app.state::<Downloads>();
+        let active = state.active.lock().unwrap();
+        if active.is_some() {
+            return Err("busy");
+        }
+        let paused = state.paused.lock().unwrap();
+        let lease = match paused.values().next() {
+            Some(job) => job.cache.sibling(&dir, "", "", [0; 32], 0),
+            None => Partial::open(&dir, "", "", [0; 32], 0).map_err(|_| "busy")?,
+        };
+        let mut queued = Vec::new();
+        for key in protected {
+            let base = endpoint(&key.base).map_err(|_| "invalid")?;
+            let root = *blake3::Hash::from_hex(&key.hash)
+                .map_err(|_| "invalid")?
+                .as_bytes();
+            queued.push(lease.sibling(&dir, &key.slot, &base, root, key.size));
+        }
+        let pins: Vec<_> = paused
+            .values()
+            .map(|job| &job.cache)
+            .chain(queued.iter())
+            .collect();
+        lease
+            .maintain(&dir, &pins, limit, trim)
+            .map_err(|_| "failed")
+    })
+    .await
+    .map_err(|_| "failed")?
 }
 
 #[tauri::command]
@@ -1170,7 +1246,12 @@ mod tests {
         let dest = temp.path().join("saved");
         let cancel = Cancellation::default();
         let (root, size) = digest(&new, &cancel).unwrap();
-        let meter = Meter::default();
+        let mode = std::env::var("PILOT_MODE").unwrap();
+        let mut meter = Meter::default();
+        if mode == "rate" || mode == "lan-rate" {
+            meter.limits.origin = 4 * MIB;
+            meter.limits.lan = 4 * MIB;
+        }
         let mut task = Transfer {
             meter: &meter,
             local: None,
@@ -1184,7 +1265,15 @@ mod tests {
             cancel: &cancel,
         };
         let preserve = Cancellation::default();
-        let mode = std::env::var("PILOT_MODE").unwrap();
+        if mode == "rate" {
+            task.previous = None;
+            let started = Instant::now();
+            let receipt = task.run(|_| {}).unwrap();
+            assert!(started.elapsed() >= Duration::from_secs(4));
+            assert_eq!(receipt.origin_bytes, size);
+            assert_eq!(fs::read(&dest).unwrap(), fs::read(&new).unwrap());
+            return;
+        }
         if mode == "queue" {
             use std::sync::Arc;
             let state = Arc::new(Downloads::default());
@@ -1293,7 +1382,12 @@ mod tests {
         if mode.starts_with("lan-") {
             let speeds = Mutex::new(Speeds::default());
             let mut local = lan::Sources::load(Path::new(&dir), "pilot", &speeds).unwrap();
-            if mode == "lan-fast" {
+            let started = Instant::now();
+            local.meter = Some(&meter);
+            if mode == "lan-rate" {
+                task.previous = None;
+                task.rate = MIB;
+            } else if mode == "lan-fast" {
                 local.simulate_rate(1024 * MIB);
             } else if matches!(mode.as_str(), "lan-origin" | "lan-outage") {
                 task.rate = 500 * MIB;
@@ -1307,7 +1401,10 @@ mod tests {
                 })
                 .unwrap();
             assert_eq!(last, size);
-            let via_lan = matches!(mode.as_str(), "lan-fast" | "lan-outage");
+            if mode == "lan-rate" {
+                assert!(started.elapsed() >= Duration::from_secs(4));
+            }
+            let via_lan = matches!(mode.as_str(), "lan-fast" | "lan-outage" | "lan-rate");
             assert_eq!(receipt.patch, mode == "lan-patch");
             let report = serde_json::to_value(meter.snapshot()).unwrap();
             if receipt.patch {

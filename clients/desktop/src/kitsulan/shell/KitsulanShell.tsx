@@ -158,9 +158,17 @@ export function KitsulanShell({
 		shellReleases.setVisible(new Set(displayed));
 	}, [state.slots, displayedKey]);
 	useEffect(() => {
+		if (!nativeShell) return;
+		const tick = () => shellReleases.tick();
+		const timer = window.setInterval(tick, 1000);
+		window.addEventListener('focus', tick);
 		const releaseQueue = () => shellReleases.shutdown();
 		window.addEventListener('pagehide', releaseQueue);
-		return () => window.removeEventListener('pagehide', releaseQueue);
+		return () => {
+			window.clearInterval(timer);
+			window.removeEventListener('focus', tick);
+			window.removeEventListener('pagehide', releaseQueue);
+		};
 	}, []);
 
 	useEffect(() => {

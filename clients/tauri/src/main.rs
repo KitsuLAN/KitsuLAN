@@ -147,6 +147,7 @@ fn main() {
             releases::lan::settings::release_lan,
             releases::cancel_release,
             releases::release_cache,
+            releases::release_cache_budget,
             shortcuts_listen,
             shortcuts_sync,
             shortcuts_set_paused,

@@ -173,6 +173,64 @@ impl Partial {
         Ok(bytes)
     }
 
+    // Scan only our canonical checkpoint names. The caller holds the writer
+    // lease for the whole scan and deletion pass. Never traverse a symlink.
+    pub fn maintain(
+        &self,
+        dir: &Path,
+        protected: &[&Partial],
+        limit: u64,
+        trim: bool,
+    ) -> Result<u64, Error> {
+        use std::{collections::BTreeMap, time::SystemTime};
+        let mut names = BTreeMap::new();
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let Some(name) = path.file_stem().and_then(|v| v.to_str()) else {
+                continue;
+            };
+            if name.len() != 64
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_digit() || matches!(c, b'a'..=b'f'))
+                || !matches!(
+                    path.extension().and_then(|v| v.to_str()),
+                    Some("part" | "tags" | "chain" | "key")
+                )
+            {
+                continue;
+            }
+            let touched = names
+                .entry(dir.join(name))
+                .or_insert(SystemTime::UNIX_EPOCH);
+            *touched = (*touched).max(path.symlink_metadata()?.modified()?);
+        }
+        let mut total = 0u64;
+        let mut candidates = Vec::new();
+        for (name, touched) in names {
+            let cache = Self {
+                lease: self.lease.clone(),
+                path: name.with_extension("part"),
+                tags: name.with_extension("tags"),
+            };
+            let size = cache.bytes()?;
+            total = total.checked_add(size).ok_or(Error::Invalid)?;
+            if trim && limit > 0 && !protected.iter().any(|other| other.same_file(&cache)) {
+                candidates.push((touched, size, cache));
+            }
+        }
+        candidates.sort_by_key(|c| c.0);
+        for (_, size, cache) in candidates {
+            if total <= limit {
+                break;
+            }
+            cache.clear()?;
+            total -= size;
+        }
+        Ok(total)
+    }
+
     pub fn clear(&self) -> Result<(), Error> {
         self.clear_chain()?;
         self.clear_prefix()
@@ -321,6 +379,47 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maintenance_counts_the_whole_object_and_prefers_older_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let old = Partial::open(d, "a", "host", [1; 32], 99).unwrap();
+        let new = old.sibling(d, "b", "host", [2; 32], 99);
+        fs::write(&old.path, [0; 16]).unwrap();
+        fs::write(&old.tags, [0; 32]).unwrap();
+        for path in [&old.path, &old.tags] {
+            File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(
+                    std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(999999999),
+                )
+                .unwrap();
+        }
+        fs::create_dir(new.chain_dir()).unwrap();
+        fs::write(new.chain_dir().join("x.part"), [0; 48]).unwrap();
+        fs::write(new.chain_key(), [0; 64]).unwrap();
+        assert_eq!(old.maintain(d, &[], 112, true).unwrap(), 112);
+        assert_eq!(old.bytes().unwrap(), 0);
+        assert_eq!(new.bytes().unwrap(), 112);
+    }
+
+    #[test]
+    fn maintenance_only_evicts_inactive_objects_when_enabled() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let a = Partial::open(d, "a", "host", [1; 32], 99).unwrap();
+        let b = a.sibling(d, "b", "host", [2; 32], 99);
+        fs::write(&a.path, [0; 64]).unwrap();
+        fs::write(&b.path, [0; 64]).unwrap();
+        fs::write(d.join("other.part"), [0; 32]).unwrap();
+        assert_eq!(a.maintain(d, &[], 0, true).unwrap(), 128);
+        assert_eq!(a.maintain(d, &[], 10, false).unwrap(), 128);
+        assert_eq!(a.maintain(d, &[&a], 10, true).unwrap(), 64);
+        assert!(a.path.exists() && !b.path.exists() && d.join("other.part").exists());
+    }
 
     #[test]
     fn chain_key_follows_the_original_and_ordered_history() {

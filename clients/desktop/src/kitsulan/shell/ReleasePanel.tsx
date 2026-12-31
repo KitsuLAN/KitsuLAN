@@ -2,6 +2,7 @@
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import downloads from '@app/kitsulan/shell/ShellReleases';
 import type {Entry} from './ReleaseQueueStorage';
+import {validPolicy} from './DownloadPolicy';
 import {useState, useSyncExternalStore} from 'react';
 
 function bytes(n: number, ru: boolean) {
@@ -51,7 +52,7 @@ export function ReleasePanel({slot, center = false, toggle}: {slot: string; cent
 		item.status === 'paused'
 			? t('На паузе', 'Paused')
 			: item.status === 'queued'
-				? t('В очереди', 'Queued')
+				? downloads.outsideSchedule ? t('По расписанию', 'Scheduled') : t('В очереди', 'Queued')
 				: item.status === 'pausing'
 					? t('Ставим на паузу…', 'Pausing…')
 					: item.status === 'cancelling'
@@ -192,6 +193,7 @@ export function ReleasePanel({slot, center = false, toggle}: {slot: string; cent
 function ReleaseCenter({slot, toggle, history, count, ru}: {
 	slot: string; toggle: () => void; history: Entry[]; count: number; ru: boolean;
 }) {
+	const [settings, setSettings] = useState(false);
 	const [confirm, setConfirm] = useState(false);
 	const t = (a: string, b: string) => ru ? a : b;
 	return (
@@ -201,6 +203,15 @@ function ReleaseCenter({slot, toggle, history, count, ru}: {
 				{count > 0 && <button type="button" onClick={toggle}>{t('К очереди', 'Queue')} · {count}</button>}
 				<button type="button" onClick={toggle} aria-label={t('Закрыть', 'Close')}>×</button>
 			</div>
+			<div className={styles.releaseControls}>
+				<button type="button" aria-pressed={!settings} onClick={() => setSettings(false)}>{t('История', 'History')}</button>
+				<button type="button" aria-pressed={settings} onClick={() => {
+					setSettings(true);
+					setConfirm(false);
+					downloads.checkCache();
+				}}>{t('Ограничения', 'Limits')}</button>
+			</div>
+			{settings ? <PolicyForm ru={ru} /> : <>
 			<small>{history.length ? t('Последние 30 загрузок на устройстве', 'Last 30 downloads on this device')
 				: t('История загрузок пуста', 'No download history')}</small>
 			{history.length > 0 && (
@@ -216,6 +227,7 @@ function ReleaseCenter({slot, toggle, history, count, ru}: {
 				</div>
 			)}
 			{history.map((entry) => <HistoryRow key={entry.id} entry={entry} ru={ru} toggle={toggle} />)}
+			</>}
 		</aside>
 	);
 }
@@ -258,7 +270,7 @@ function HistoryRow({entry, ru, toggle}: {entry: Entry; ru: boolean; toggle: () 
 					<button type="button" disabled={pending || busy} onClick={() => {
 						if (downloads.retry(entry)) toggle();
 						else setError(t('Не удалось добавить в очередь.', 'Could not queue download.'));
-					}}>{pending ? t('В очереди', 'Queued') : t('Повторить', 'Retry')}</button>
+					}}>{pending ? downloads.outsideSchedule ? t('По расписанию', 'Scheduled') : t('В очереди', 'Queued') : t('Повторить', 'Retry')}</button>
 				)}
 				{!confirm && <button type="button" disabled={busy || pending} onClick={() => void cache(false)}>
 					{t('Кеш', 'Cache')} · {busy ? '…' : size === null ? t('Проверить', 'Check') : bytes(size, ru)}
@@ -275,5 +287,65 @@ function HistoryRow({entry, ru, toggle}: {entry: Entry; ru: boolean; toggle: () 
 			</div>
 			{error && <small role="alert">{error}</small>}
 		</div>
+	);
+}
+
+function PolicyForm({ru}: {ru: boolean}) {
+	const [draft, setDraft] = useState(downloads.policy);
+	const [notice, setNotice] = useState('');
+	const t = (a: string, b: string) => ru ? a : b;
+	const edit = (changes: Partial<typeof draft>) => {
+		if (changes.cacheMiB === 0) changes.trim = false;
+		setDraft({...draft, ...changes});
+		setNotice('');
+	};
+	const number = (key: 'originKiB' | 'lanKiB' | 'cacheMiB', label: string) => (
+		<label className={styles.releaseRow}>
+			{label}
+			<input type="number" step={1} min={0} max={16777216} required
+				value={Number.isNaN(draft[key]) ? '' : draft[key]} onChange={(e) => edit({[key]: e.target.valueAsNumber})} />
+		</label>
+	);
+	const used = downloads.cacheBytes;
+	const cap = downloads.policy.cacheMiB * 1048576;
+	return (
+		<form onSubmit={(event) => {
+			event.preventDefault();
+			if (!validPolicy(draft)) {
+				setNotice(t('Выберите дни. Начало и конец интервала должны различаться.', 'Select days and different start and end times.'));
+				return;
+			}
+			const saved = downloads.configure(draft);
+			setNotice(saved ? t('Применено', 'Applied') : t('Не удалось сохранить настройки.', 'Could not save settings.'));
+		}}>
+			<small>{t('Для всех аккаунтов на этом устройстве. 0 — без ограничения.', 'All accounts on this device. 0 means unlimited.')}</small>
+			{number('originKiB', t('Сервер, КиБ/с', 'Server, KiB/s'))}
+			{number('lanKiB', t('Локальная сеть, КиБ/с', 'LAN, KiB/s'))}
+			<small>{t('Новая скорость действует со старта или возобновления передачи.', 'Rates apply on start or resume.')}</small>
+			<label><input type="checkbox" checked={draft.scheduled} onChange={(e) => edit({scheduled: e.target.checked})} />
+				{t('Загружать по расписанию', 'Schedule downloads')}</label>
+			{draft.scheduled && <>
+				<div className={styles.releaseControls}>
+					{(ru ? ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] : ['Mo','Tu','We','Th','Fr','Sa','Su']).map((day, i) =>
+						<button key={day} type="button" aria-pressed={!!(draft.days & (1 << i))}
+							onClick={() => edit({days: draft.days ^ (1 << i)})}>{day}</button>)}
+				</div>
+				<div className={styles.releaseRow}>
+					<label>{t('С', 'From')} <input type="time" required value={draft.start} onChange={(e) => edit({start: e.target.value})} /></label>
+					<label>{t('До', 'To')} <input type="time" required value={draft.end} onChange={(e) => edit({end: e.target.value})} /></label>
+				</div>
+				<small>{t('Местное время. Вне интервала передача приостанавливается.', 'Local time. Transfers pause outside this window.')}</small>
+			</>}
+			{number('cacheMiB', t('Кеш докачки, МиБ', 'Resume cache, MiB'))}
+			<small>{used === null ? t('Размер доступен после остановки передач.', 'Size available when transfers stop.')
+				: t('Занято', 'Used') + ' · ' + bytes(used, ru) + (cap && used > cap ? t(' · Лимит превышен', ' · Over limit') : '')}</small>
+			{draft.cacheMiB > 0 && <small>{t('Данные заданий очереди сохраняются даже сверх лимита.', 'Queued items are retained even above the limit.')}</small>}
+			{draft.cacheMiB > 0 && <label><input type="checkbox" checked={draft.trim} onChange={(e) => edit({trim: e.target.checked})} />
+				{t('Удалять старые данные докачки вне очереди', 'Remove oldest resume data outside the queue')}</label>}
+			<div className={styles.releaseControls}>
+				<button type="submit">{t('Применить', 'Apply')}</button>
+				<small role="status">{notice}</small>
+			</div>
+		</form>
 	);
 }

@@ -8,6 +8,7 @@ fn main() {
             "release_lan",
             "cancel_release",
             "release_cache",
+            "release_cache_budget",
             "shortcuts_listen",
             "shortcuts_sync",
             "shortcuts_set_paused",

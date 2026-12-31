@@ -99,7 +99,14 @@ impl<'a> Sources<'a> {
     }
 
     pub fn fastest(&self) -> u64 {
-        self.paired[0].rate
+        self.capped(self.paired[0].rate)
+    }
+
+    fn capped(&self, rate: u64) -> u64 {
+        match self.meter.map(|m| m.limits.lan) {
+            Some(cap) if cap > 0 => rate.min(cap),
+            _ => rate,
+        }
     }
 
     pub fn winning_rate(
@@ -111,7 +118,7 @@ impl<'a> Sources<'a> {
             if minimum == Some(peer.rate) {
                 continue;
             }
-            if !wins(peer.rate)? {
+            if !wins(self.capped(peer.rate))? {
                 break;
             }
             minimum = Some(peer.rate);
@@ -191,6 +198,7 @@ impl<'a> Sources<'a> {
                     }
                 }
                 let mut out = cache.writer(*offset)?;
+                let mut pacing = super::pacing::Pacer::new(self.meter.map_or(0, |m| m.limits.lan));
                 let samples = parallel::receive(
                     readers,
                     offset,
@@ -207,7 +215,10 @@ impl<'a> Sources<'a> {
                             );
                         }
                     },
-                    |bytes| out.push(bytes),
+                    |bytes| {
+                        pacing.charge(bytes.len() as u64, cancel)?;
+                        out.push(bytes)
+                    },
                     &mut progress,
                 )?;
                 out.finish()?;

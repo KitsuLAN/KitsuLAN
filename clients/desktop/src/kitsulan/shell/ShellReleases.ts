@@ -2,6 +2,7 @@
 import type {FrameToShell, ReleaseResult, ShellToFrame} from '@app/kitsulan/shell/FrameProtocol';
 import {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
 import {ReleaseLog, ReleaseQueueStorage, type Entry, record, type Request, type SavedRelease} from './ReleaseQueueStorage';
+import {allowed, defaults, type DownloadPolicy, policyKey, validPolicy} from './DownloadPolicy';
 import {Channel, invoke} from '@tauri-apps/api/core';
 
 type Post = (slot: string, message: ShellToFrame) => void;
@@ -34,12 +35,69 @@ type Job = {
 	checkpoint: boolean;
 	removed: boolean;
 	keep: boolean;
+	scheduledPause?: boolean;
 };
 const emptyDetails = (): Details => ({phase: 'waiting', sources: [], charged: null});
 const byPriority = (a: Job, b: Job) => b.panel.priority - a.panel.priority;
 
 export class ShellReleases {
 	private storage?: ReleaseQueueStorage;
+	private settingsStorage?: Storage;
+	policy = defaults;
+	cacheBytes: number | null = null;
+	private sweeping = false;
+	private sweepDue = false;
+	private open = true;
+
+	constructor(private readonly now = () => new Date()) {}
+
+	get outsideSchedule() {
+		return !this.open;
+	}
+
+	configure(policy: DownloadPolicy) {
+		if (!validPolicy(policy)) return false;
+		try {
+			this.settingsStorage?.setItem(policyKey, JSON.stringify(policy));
+		} catch { return false; }
+		this.policy = {...policy, trim: policy.cacheMiB > 0 && policy.trim};
+		this.sweepDue = true;
+		this.tick(true);
+		return true;
+	}
+
+	tick(force = false) {
+		if (this.closing) return;
+		const open = allowed(this.policy, this.now());
+		const current = this.current?.panel;
+		if (!open && current?.status === 'running' && !['waiting', 'verify'].includes(current.details.phase)) {
+			this.open = false;
+			this.pause(current.id, true);
+		} else if (force || open !== this.open) {
+			this.pump();
+		}
+	}
+
+	checkCache() {
+		this.sweepDue = true;
+		this.pump();
+	}
+
+	private sweep() {
+		this.sweepDue = false;
+		this.sweeping = true;
+		this.cacheBytes = null;
+		const keys = [...this.waiting, ...this.jobs.filter((j) => !j.panel.result)
+			.map((j) => ({slot: j.panel.slot, file: j.request}))];
+		void invoke<number>('release_cache_budget', {
+			protected: keys.map(({slot, file: {base, hash, size}}) => ({slot, base, hash, size})),
+			limit: this.policy.cacheMiB * 1048576,
+			trim: this.policy.trim && this.policy.cacheMiB > 0,
+		}).then((n) => {this.cacheBytes = n;}, () => {this.cacheBytes = null;}).finally(() => {
+			this.sweeping = false;
+			this.pump();
+		});
+	}
 	private readonly log = new ReleaseLog();
 	private readonly identities = new Map<string, string>();
 
@@ -76,7 +134,9 @@ export class ShellReleases {
 	async cache(entry: Entry, clear: boolean) {
 		if (!this.history(entry.slot).includes(entry) || this.hasPending(entry) || this.current) throw 'busy';
 		const {base, hash, name, size, update, ru} = entry.file;
-		return invoke<number>('release_cache', {slot: entry.slot, input: {base, hash, name, size, update, ru}, clear});
+		const result = await invoke<number>('release_cache', {slot: entry.slot, input: {base, hash, name, size, update, ru}, clear});
+		if (clear) this.cacheBytes = null;
+		return result;
 	}
 	private waiting: SavedRelease[] = [];
 	private owners = new Map<string, string>();
@@ -84,6 +144,12 @@ export class ShellReleases {
 
 	initialize(storage: Storage | null) {
 		if (!nativeShell || !storage || this.storage) return;
+		this.settingsStorage = storage;
+		try {
+			const stored = JSON.parse(storage.getItem(policyKey) ?? 'null');
+			if (validPolicy(stored)) this.policy = stored;
+		} catch {}
+		this.sweepDue = this.policy.cacheMiB > 0;
 		this.storage = new ReleaseQueueStorage(storage);
 		this.log.initialize(storage);
 		this.waiting = this.storage.read();
@@ -168,17 +234,19 @@ export class ShellReleases {
 		job.panel.priority = priority;
 		this.publish();
 	}
-	pause(id: string) {
+	pause(id: string, scheduled = false) {
 		const job = this.find(id);
 		if (!job) return;
 		if (job.panel.status === 'queued') {
 			job.panel.status = 'paused';
 			this.publish();
 		} else if (job.panel.status === 'running' && !['waiting', 'verify'].includes(job.panel.details.phase)) {
+			job.scheduledPause = scheduled;
 			job.panel.status = 'pausing';
 			this.publish();
 			void invoke('cancel_release', {id, pause: true}).catch(() => {
 				if (this.current !== job) return;
+				job.scheduledPause = false;
 				const cancelPending = job.panel.status === 'cancelling';
 				job.panel.status = 'running';
 				if (cancelPending) this.cancel(job, job.keep);
@@ -298,6 +366,7 @@ export class ShellReleases {
 	}
 	private finish(job: Job, result: ReleaseResult, summary?: Details) {
 		if (job === this.current) this.current = null;
+		if (this.policy.cacheMiB) this.sweepDue = true;
 		if (!job.removed) {
 			const {slot} = job.panel;
 			if (job.keep && this.storage && result === 'cancelled') {
@@ -329,7 +398,10 @@ export class ShellReleases {
 		this.pump();
 	}
 	private pump() {
-		if (!this.current) {
+		if (this.closing) return;
+		this.open = allowed(this.policy, this.now());
+		if (!this.current && !this.sweeping && this.sweepDue) this.sweep();
+		if (this.open && !this.current && !this.sweeping) {
 			const next = this.jobs
 				.filter((j) => j.panel.status === 'queued' && (!this.visible || this.visible.has(j.panel.slot)))
 				.sort(byPriority)[0];
@@ -339,6 +411,7 @@ export class ShellReleases {
 	}
 	private launch(job: Job) {
 		this.current = job;
+		this.cacheBytes = null;
 		const {slot, id} = job.panel;
 		const {base, hash, name, size, update, ru, history} = job.request;
 		const resume = job.checkpoint;
@@ -362,6 +435,7 @@ export class ShellReleases {
 		details.onmessage = (value) => {
 			if (!live || job.removed) return;
 			job.panel.details = value;
+			this.tick();
 			this.publish(false);
 		};
 		void invoke<['full' | 'patch', Details]>('download_release', {
@@ -369,6 +443,7 @@ export class ShellReleases {
 			slot,
 			resume,
 			input: {base, hash, size, name, update, ru},
+			limits: {origin: this.policy.originKiB * 1024, lan: this.policy.lanKiB * 1024},
 			progress,
 			details,
 			history: update ? history : undefined,
@@ -382,8 +457,10 @@ export class ShellReleases {
 				if (error === 'paused') {
 					this.current = null;
 					job.checkpoint = true;
+					if (this.policy.cacheMiB) this.sweepDue = true;
 					const discard = job.removed || job.panel.status === 'cancelling';
-					job.panel.status = 'paused';
+					job.panel.status = job.scheduledPause && !discard ? 'queued' : 'paused';
+					job.scheduledPause = false;
 					if (!job.removed) job.post(slot, {type: 'release-running', id: job.request.id, running: false});
 					if (discard) this.cancel(job, job.keep);
 					this.pump();

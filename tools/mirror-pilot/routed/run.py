@@ -33,6 +33,8 @@ class Relay(http.server.BaseHTTPRequestHandler):
         if srv.mode == "queue":
             phase = int(srv.prefix.exists())
             srv.ranges[phase].append(self.headers["Range"])
+        if srv.mode == "rate":
+            srv.starts.append(time.monotonic())
         origin = http.client.HTTPConnection(LOCAL, srv.port, timeout=30)
         try:
             headers = {"Range": self.headers["Range"]} if "Range" in self.headers else {}
@@ -112,9 +114,9 @@ def experiment(folder, binary, srv, roots):
 
 
 def check_tauri(srv, env):
-    modes = ["queue", "auto", "corrupt", "cancel", "interrupt", "resume"]
+    modes = ["rate", "queue", "auto", "corrupt", "cancel", "interrupt", "resume"]
     if env.get("KN_LAN_TEST_BIN"):
-        modes[:0] = ["lan-outage", "lan-fast", "lan-patch", "lan-origin"]
+        modes[:0] = ["lan-rate", "lan-outage", "lan-fast", "lan-patch", "lan-origin"]
     if (Path(env["PILOT_DIR"])/"third").exists():
         modes += ["chain", "chain-other-path", "chain-corrupt", "chain-resume",
                   "chain-corrupt", "chain-damaged", "chain-corrupt", "chain-restart",
@@ -127,6 +129,7 @@ def check_tauri(srv, env):
                 f.seek(0)
                 f.write(bytes([byte ^ 1]))
         srv.requests, srv.mode, srv.speed = [], mode, 0
+        srv.starts = []
         if mode == "queue":
             srv.prefix = Path(env["PILOT_DIR"])/"queue-prefix"
             srv.ranges = [[], []]
@@ -136,6 +139,15 @@ def check_tauri(srv, env):
             cwd=HERE.parents[2]/"clients", check=True,
             env=dict(env, PILOT_BASE=f"http://{LOCAL}:{srv.server_port}", PILOT_MODE=mode))
         kinds = [kind for kind, _, _ in srv.requests]
+        if mode == "rate":
+            assert kinds and set(kinds) == {"data"}
+            span = srv.starts[-1] - srv.starts[0]
+            print("4 MiB/s", len(kinds), span, flush=True)
+            assert span >= 3.5
+            continue
+        if mode == "lan-rate":
+            assert not kinds
+            continue
         if mode.startswith("lan-"):
             assert "catalog" in kinds
             assert ("data" in kinds) == (mode in ("lan-origin", "lan-outage"))

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-release-cache-budget"
+description = "Enables the release_cache_budget command without any pre-configured scope."
+commands.allow = ["release_cache_budget"]
+
+[[permission]]
+identifier = "deny-release-cache-budget"
+description = "Denies the release_cache_budget command without any pre-configured scope."
+commands.deny = ["release_cache_budget"]

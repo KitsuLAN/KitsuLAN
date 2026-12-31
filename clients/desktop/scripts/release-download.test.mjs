@@ -460,3 +460,61 @@ test('history is bounded, clearing it keeps the current queue and never removes 
 	assert.ok(storage.getItem());
 	assert.equal(storage.getItem('kitsulan.shell.release-history.v1'), null);
 });
+
+const {allowed, defaults, validPolicy} = await import('../src/kitsulan/shell/DownloadPolicy.ts');
+
+test('local windows use the starting weekday even across midnight and Sunday rollover', () => {
+	const window = {...defaults, scheduled:true, days:64, start:'22:30', end:'06:00'};
+	assert.equal(allowed(window,new Date(2026,0,4,22,29)),false);
+	assert.equal(allowed(window,new Date(2026,0,4,22,30)),true);
+	assert.equal(allowed(window,new Date(2026,0,5,5,59)),true);
+	assert.equal(allowed(window,new Date(2026,0,5,6,0)),false);
+	assert.equal(allowed(window,new Date(2026,0,5,23,0)),false);
+	for (const bad of [{days:0},{start:'25:00'},{end:'22:30'},{originKiB:-1},{lanKiB:0.2},{cacheMiB:Infinity}])
+		assert.equal(validPolicy({...window,...bad}),false);
+});
+
+test('schedule requeues only its own pauses and passes per-source byte rates on resume', async () => {
+	let now = new Date(2026,0,5,7,59);
+	const queue = new ShellReleases(() => now);
+	const runs = [], controls = [], sweeps = [];
+	globalThis.ipc = (cmd, args) => {
+		if(cmd === 'release_cache_budget') {sweeps.push(args);return Promise.resolve(4096);}
+		if(cmd === 'cancel_release') {controls.push(args);return Promise.resolve();}
+		return new Promise((resolve,reject) => runs.push({args,resolve,reject}));
+	};
+	const {storage,add,start} = persistentQueue();
+	queue.initialize(storage);
+	queue.identify('slot','live','owner');
+	const config = {...defaults,originKiB:128,lanKiB:2048,scheduled:true,start:'08:00',end:'09:00',cacheMiB:123,trim:true};
+	assert.ok(queue.configure(config));
+	await new Promise(resolve=>setImmediate(resolve));
+	add(queue,'a');
+	add(queue,'b');
+	queue.pause(queue.snapshot()[1].id);
+	assert.equal(runs.length,0);
+	now = new Date(2026,0,5,8,0);
+	queue.tick();
+	assert.equal(runs.length,1);
+	assert.deepEqual(runs[0].args.limits,{origin:131072,lan:2097152});
+	runs[0].args.details.onmessage({phase:'origin',sources:[],charged:null});
+	now = new Date(2026,0,5,9,0);
+	queue.tick();
+	assert.equal(controls[0].pause,true);
+	runs[0].reject('paused');
+	await Promise.resolve();
+	assert.deepEqual(queue.snapshot().map(p=>p.status), ['queued','paused']);
+	queue.checkCache();
+	await new Promise(resolve=>setImmediate(resolve));
+	assert.equal(sweeps.at(-1).protected.length,2);
+	assert.equal(sweeps.at(-1).limit,123*1048576);
+	assert.equal(sweeps.at(-1).trim,true);
+	assert.equal(queue.cacheBytes,4096);
+	now = new Date(2026,0,6,8,10);
+	queue.tick();
+	assert.equal(runs.length,2);
+	assert.equal(runs[1].args.id,runs[0].args.id);
+	assert.equal(runs[1].args.resume,true);
+	assert.equal(queue.snapshot()[1].status,'paused');
+	assert.deepEqual(start().policy,config);
+});
