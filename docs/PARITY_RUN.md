@@ -7,7 +7,8 @@
 
 ## Подготовка
 
-Кандидат — KitsuLAN 0.8.0.0782 Alpha 3, Kitsunebi 144
+[Первый прогон](PARITY_B5.md#итог-сборки-782) — KitsuLAN 0.8.0.0782 Alpha 3
+(`d4bb3eb1`), Kitsunebi 144
 (`f12a15e38bff`), SDK 50 (`e955a9afbf43`). Срез Fluxer за 16 декабря —
 `f10acbd29c3c987278cf8de975635f8102a11add`. Для новой сборки создать
 отдельный каталог и пустой отчёт. Команды выполнять из корня полного клона.
@@ -15,8 +16,8 @@
 ```sh
 umask 077
 rev=$(git rev-parse HEAD)
-test "$(git rev-list --count "$rev")" = 782 || exit 1
-run=artifacts/parity/0782
+build=$(git rev-list --count "$rev") || exit 1
+run=$(printf 'artifacts/parity/%04d-%s' "$build" "${rev:0:12}")
 mkdir -p "$run"
 b5() { python3 -B tools/parity/regression.py "$1" "$run/report.json" --revision "$rev" "${@:2}"; }
 b5 init
@@ -25,6 +26,8 @@ b5 status
 
 Команда `init` нужна один раз и откажется перезаписать существующий отчёт.
 Для продолжения в Bash или Zsh заново задать `run`, взять `rev` из поля target.revision отчёта и определить функцию `b5`.
+Для чтения старого отчёта 782 после смены HEAD использовать
+`python3 -B tools/parity/regression.py status artifacts/parity/0782/report.json --revision d4bb3eb1`.
 Сценарии и пути к тестам берутся из указанного коммита. При изменении матрицы
 сохранить также ревизию инструмента, которым создавался отчёт.
 
