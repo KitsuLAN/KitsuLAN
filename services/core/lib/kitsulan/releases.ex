@@ -35,12 +35,15 @@ defmodule Kitsulan.Releases do
   require Logger
 
   @doc "Паспорт загрузки файла релиза в публичный неймспейс сообщества."
-  @spec upload(Kitsulan.Identity.User.t(), non_neg_integer(), non_neg_integer()) ::
+  @spec upload(Kitsulan.Identity.User.t(), non_neg_integer(), non_neg_integer(), binary()) ::
           {:ok, map()} | {:error, Error.t()}
-  def upload(user, channel_id, size) do
+  def upload(user, channel_id, size, hashes \\ "") do
     max = Instance.limits().max_attachment_bytes
 
     cond do
+      byte_size(hashes) > 32_000 or rem(byte_size(hashes), 32) != 0 ->
+        {:error, Error.invalid("check_hashes", "ожидается до 1000 адресов BLAKE3")}
+
       size == 0 ->
         {:error, Error.invalid("size_bytes", "пустой файл", reason: :required)}
 
@@ -54,8 +57,12 @@ defmodule Kitsulan.Releases do
       true ->
         with :ok <- enabled(),
              {:ok, guild_id} <- guild(channel_id),
-             :ok <- authorize(guild_id, user.id, channel_id) do
-          Files.upload(user.id, Public.namespace(guild_id), size)
+             :ok <- authorize(guild_id, user.id, channel_id),
+             ns = Public.namespace(guild_id),
+             {:ok, up} <- Files.upload(user.id, ns, size),
+             {:ok, presence} <- Public.presence(ns, hashes, up.passport) do
+          limit = if presence == "", do: 0, else: min(max, 2_097_152)
+          {:ok, Map.merge(up, %{presence: presence, batch_limit: limit})}
         end
     end
   end
@@ -70,14 +77,16 @@ defmodule Kitsulan.Releases do
     with :ok <- enabled(),
          {:ok, guild_id} <- guild(channel_id),
          :ok <- authorize(guild_id, user.id, channel_id),
-         {:ok, attrs} <- Manifest.check(attrs),
-         :ok <- same_channel(guild_id, attrs.name, channel_id) do
-      namespace = Public.namespace(guild_id)
+         {:ok, attrs} <- Manifest.check(attrs) do
+      exclusive(guild_id, attrs.name, fn ->
+        namespace = Public.namespace(guild_id)
 
-      with :ok <- Public.open(namespace),
-           {:ok, files} <- reference(namespace, attrs.files) do
-        hold(user, guild_id, channel_id, namespace, attrs, files)
-      end
+        with :ok <- same_channel(guild_id, attrs.name, channel_id),
+             :ok <- Public.open(namespace),
+             {:ok, files} <- reference(namespace, attrs.files) do
+          hold(user, guild_id, channel_id, namespace, attrs, files)
+        end
+      end)
     end
   end
 
@@ -92,7 +101,12 @@ defmodule Kitsulan.Releases do
          {:ok, _} <- Files.reference(namespace, manifest) do
       held = Enum.uniq([{manifest, byte_size(manifest_json)} | sizes])
 
-      case pin(namespace, held) do
+      previous = previous_pins(guild_id, attrs.name)
+      current = MapSet.new(held, &elem(&1, 0))
+      added = MapSet.difference(current, previous)
+      removed = MapSet.difference(previous, current)
+
+      case pin(namespace, Enum.filter(held, fn {hash, _} -> hash in added end)) do
         :ok ->
           release = %{
             "name" => attrs.name,
@@ -106,7 +120,7 @@ defmodule Kitsulan.Releases do
             "withdrawn" => false
           }
 
-          announce(user, guild_id, channel_id, namespace, release, held)
+          announce(user, guild_id, channel_id, namespace, release, held, added, removed)
 
         {:error, error, pinned} ->
           undo(namespace, held, pinned)
@@ -122,7 +136,7 @@ defmodule Kitsulan.Releases do
   # Номер, указатель и запись. Узел уже держит файлы. Указатель принят, а записать версию не вышло
   # (права сняли за это время) — узлу снова называется прежняя версия, а без неё релиз снят: иначе
   # указатель вёл бы к манифесту, который уйдёт с узла.
-  defp announce(user, guild_id, channel_id, namespace, release, held) do
+  defp announce(user, guild_id, channel_id, namespace, release, held, added, removed) do
     seq = next_seq!(guild_id, release["name"], channel_id)
     release = Map.put(release, "seq", seq)
 
@@ -136,24 +150,22 @@ defmodule Kitsulan.Releases do
         "iat" => System.system_time(:second)
       })
 
-    pinned = Enum.map(held, &elem(&1, 0))
-
     with {:pointer, :ok} <- {:pointer, Public.put_pointer(pointer)},
          {:ok, result} <-
            Server.run(
              guild_id,
              {Commands, :publish_release, [user.id, channel_id, release, held]}
            ) do
-      unpin_previous(guild_id, namespace, release["name"], seq)
+      unpin_previous(namespace, removed)
       {:ok, result}
     else
       {:pointer, {:error, error}} ->
-        undo(namespace, held, pinned)
+        undo(namespace, held, added)
         {:error, error}
 
       {:error, error} ->
         restore_pointer(guild_id, namespace, release["name"], channel_id)
-        undo(namespace, held, pinned)
+        undo(namespace, held, added)
         {:error, error}
     end
   end
@@ -200,7 +212,20 @@ defmodule Kitsulan.Releases do
           {:ok, non_neg_integer()} | {:error, Error.t()}
   def withdraw_by_admin(guild_id, name), do: withdraw_in(guild_id, name, nil)
 
+  # Общий закреп переходит новой версии. Снятие и публикация того же релиза
+  # не должны одновременно распоряжаться закрепами предыдущей версии.
+  defp exclusive(guild_id, name, fun) do
+    case :global.trans({{__MODULE__, guild_id, name}, self()}, fun, [node() | Node.list()], 0) do
+      :aborted -> {:error, Error.new(:conflict, "релиз уже изменяется", reason: :version_changed)}
+      result -> result
+    end
+  end
+
   defp withdraw_in(guild_id, name, channel_id) do
+    exclusive(guild_id, name, fn -> withdraw_locked(guild_id, name, channel_id) end)
+  end
+
+  defp withdraw_locked(guild_id, name, channel_id) do
     case Repo.one(
            from r in "releases",
              where: r.guild_id == ^guild_id and r.name == ^name,
@@ -491,52 +516,77 @@ defmodule Kitsulan.Releases do
   # называет размер. Файлы — `{путь, blake3, размер}` в порядке запроса. Отказ — ссылки в очередь
   # снятия.
   defp reference(namespace, files) do
-    files
-    |> Enum.map(& &1.blake3)
-    |> Enum.uniq()
-    |> Enum.reduce_while({:ok, %{}}, fn hash, {:ok, sizes} ->
-      case Files.reference(namespace, hash) do
-        {:ok, %{"size" => size}} when is_integer(size) ->
-          {:cont, {:ok, Map.put(sizes, hash, size)}}
+    hashes = files |> Enum.map(& &1.blake3) |> Enum.uniq()
 
-        {:ok, _info} ->
-          {:halt,
-           {:error,
-            Error.new(:unavailable, "хранилище не назвало размер файла",
-              reason: :storage_unavailable
-            ), sizes}}
+    case mutate(hashes, &Files.reference(namespace, &1)) do
+      {:ok, replies} ->
+        if Enum.all?(replies, fn {_, info} -> is_integer(info["size"]) and info["size"] > 0 end) do
+          {:ok,
+           for(
+             file <- files,
+             do: {file.path, file.blake3, Map.fetch!(replies, file.blake3)["size"]}
+           )}
+        else
+          undo(namespace, replies, [])
 
-        {:error, error} ->
-          {:halt, {:error, error, sizes}}
-      end
-    end)
-    |> case do
-      {:ok, sizes} ->
-        {:ok, for(file <- files, do: {file.path, file.blake3, Map.fetch!(sizes, file.blake3)})}
+          {:error,
+           Error.new(:unavailable, "хранилище не назвало размер файла",
+             reason: :storage_unavailable
+           )}
+        end
 
-      {:error, error, sizes} ->
-        undo(namespace, Map.to_list(sizes), [])
+      {:error, error, replies} ->
+        undo(namespace, replies, [])
         {:error, error}
     end
   end
 
   defp pin(namespace, held) do
-    Enum.reduce_while(held, {:ok, []}, fn {hash, _size}, {:ok, pinned} ->
-      case Files.hold(namespace, hash, %{pin: true}) do
-        {:ok, _} -> {:cont, {:ok, [hash | pinned]}}
-        {:error, error} -> {:halt, {:error, error, pinned}}
-      end
-    end)
-    |> case do
-      {:ok, _pinned} -> :ok
-      error -> error
+    hashes = Enum.map(held, &elem(&1, 0))
+
+    case mutate(hashes, &Files.hold(namespace, &1, %{pin: true})) do
+      {:ok, _} -> :ok
+      {:error, error, pinned} -> {:error, error, Map.keys(pinned)}
     end
+  end
+
+  # ref и hold меняют счётчики. При отказе дожидаемся всей группы для отката,
+  # следующую не начинаем. Таймаут HTTP задаёт Files, задачу посреди записи не прерываем.
+  @parallelism 4
+  defp mutate(hashes, operation) do
+    hashes
+    |> Enum.chunk_every(@parallelism)
+    |> Enum.reduce_while({:ok, %{}}, fn group, {:ok, done} ->
+      {done, failure} =
+        group
+        |> run_group(operation)
+        |> Enum.reduce({done, nil}, fn
+          {hash, {:ok, value}}, {acc, error} -> {Map.put(acc, hash, value), error}
+          {_, {:error, reason}}, {acc, error} -> {acc, error || reason}
+        end)
+
+      if failure, do: {:halt, {:error, failure, done}}, else: {:cont, {:ok, done}}
+    end)
+  end
+
+  defp run_group([hash], operation), do: [{hash, operation.(hash)}]
+
+  defp run_group(group, operation) do
+    group
+    |> Task.async_stream(operation,
+      max_concurrency: @parallelism,
+      timeout: :infinity,
+      ordered: true
+    )
+    |> Enum.zip_with(group, fn {:ok, result}, hash -> {hash, result} end)
   end
 
   # Снять ссылки (и закрепы `pinned`) через очередь: узел может быть недоступен прямо сейчас.
   defp undo(namespace, held, pinned) do
+    pinned = MapSet.new(pinned)
+
     Files.release!(
-      for {hash, _size} <- held do
+      for {hash, _} <- held do
         %{
           "ns" => namespace,
           "blake3" => Base.encode16(hash, case: :lower),
@@ -572,28 +622,23 @@ defmodule Kitsulan.Releases do
     seq
   end
 
-  # Прежняя версия сменена: её закрепы снимаются (общие с новой версией файлы держит закреп новой).
-  defp unpin_previous(guild_id, namespace, name, seq) do
-    previous =
-      Repo.one(
-        from f in "release_files",
-          where: f.guild_id == ^guild_id and f.name == ^name and f.seq < ^seq,
-          select: max(f.seq)
-      )
+  # Номер в releases растёт и при неудачных попытках. Закрепы принадлежат
+  # последней записанной версии из release_files.
+  defp previous_pins(guild_id, name) do
+    versions = from f in "release_files", where: f.guild_id == ^guild_id and f.name == ^name
+    latest = from f in versions, select: max(f.seq)
 
-    if previous do
-      for hash <-
-            Repo.all(
-              from f in "release_files",
-                where: f.guild_id == ^guild_id and f.name == ^name and f.seq == ^previous,
-                select: f.blake3
-            ) do
-        with {:error, error} <- Files.hold(namespace, hash, %{pin: false}) do
-          Logger.warning("релиз: закреп прежней версии не снят: #{inspect(error)}")
-        end
+    Repo.all(from f in versions, where: f.seq == subquery(latest), select: f.blake3)
+    |> MapSet.new()
+  end
+
+  defp unpin_previous(namespace, removed) do
+    removed
+    |> Enum.chunk_every(@parallelism)
+    |> Enum.each(fn group ->
+      for {_, {:error, error}} <- run_group(group, &Files.hold(namespace, &1, %{pin: false})) do
+        Logger.warning("релиз: закреп прежней версии не снят: #{inspect(error)}")
       end
-    end
-
-    :ok
+    end)
   end
 end

@@ -15,15 +15,19 @@ else
   Application.put_env(:kitsunebi, :follow, [File.read!(issuer_path) <> "@" <> source])
 end
 
-if System.get_env("KITSUNEBI_UPDATE_MIRROR") == "apply-only" do
-  settings = Application.fetch_env!(:kitsunebi, :updates)
-  true = Keyword.fetch!(settings, :mirror)
-  false = Keyword.fetch!(settings, :generate)
+if System.get_env("PILOT_PUBLISH_ONLY") == "1" do
+  Application.put_env(:kitsunebi, :updates, worker: nil, mirror: false, generate: false)
 else
-  Application.put_env(:kitsunebi, :updates,
-    worker: System.fetch_env!("PILOT_WORKER"),
-    mirror: not String.starts_with?(role, "full")
-  )
+  if System.get_env("KITSUNEBI_UPDATE_MIRROR") == "apply-only" do
+    settings = Application.fetch_env!(:kitsunebi, :updates)
+    true = Keyword.fetch!(settings, :mirror)
+    false = Keyword.fetch!(settings, :generate)
+  else
+    Application.put_env(:kitsunebi, :updates,
+      worker: System.fetch_env!("PILOT_WORKER"),
+      mirror: not String.starts_with?(role, "full")
+    )
+  end
 end
 
 {:ok, _} = Application.ensure_all_started(:kitsunebi)

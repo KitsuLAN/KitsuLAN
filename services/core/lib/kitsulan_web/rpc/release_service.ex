@@ -14,11 +14,13 @@ defmodule KitsulanWeb.Rpc.ReleaseService do
   rpc "SetReleaseSources", V1.SetReleaseSourcesRequest, V1.SetReleaseSourcesResponse
 
   def request_release_upload(%V1.RequestReleaseUploadRequest{} = r, ctx) do
-    with {:ok, up} <- Releases.upload(ctx.user, r.channel_id, r.size_bytes) do
+    with {:ok, up} <- Releases.upload(ctx.user, r.channel_id, r.size_bytes, r.check_hashes) do
       {:ok,
        %V1.RequestReleaseUploadResponse{
          upload_url: up.url,
          passport: up.passport,
+         presence: up.presence,
+         batch_limit: up.batch_limit,
          max_bytes: up.max_bytes,
          expires_at_ms: up.expires_at * 1000
        }}

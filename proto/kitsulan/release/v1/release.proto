@@ -50,6 +50,9 @@ message RequestReleaseUploadRequest {
   // Размер файла; больше `InstanceLimits.max_attachment_bytes` —
   // LIMIT_EXCEEDED.
   uint64 size_bytes = 2;
+  // Необязательная проверка наличия до 1000 BLAKE3 подряд (по 32 байта).
+  // При проверке size_bytes — размер самого большого из этих файлов.
+  bytes check_hashes = 3;
 }
 
 message RequestReleaseUploadResponse {
@@ -59,6 +62,11 @@ message RequestReleaseUploadResponse {
   string passport = 2;
   uint64 max_bytes = 3;
   int64 expires_at_ms = 4;
+  // Ответ KNH1 с привязкой к запросу. Пусто — использовать обычные HEAD/PUT.
+  bytes presence = 5;
+  // Максимум данных одного KNB1. Для пакета запросить отдельный паспорт
+  // с size_bytes, равным сумме размеров его файлов.
+  uint32 batch_limit = 6;
 }
 
 // Файл версии: куда он ляжет у скачавшего и что в нём.

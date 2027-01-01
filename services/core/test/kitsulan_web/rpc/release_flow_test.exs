@@ -4,9 +4,9 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
   @moduledoc false
   use Plug.Router
 
-  plug :match
-  plug Plug.Parsers, parsers: [:json], pass: ["*/*"], json_decoder: Jason
-  plug :dispatch
+  plug(:match)
+  plug(Plug.Parsers, parsers: [:json], pass: ["*/*"], json_decoder: Jason)
+  plug(:dispatch)
 
   defp note(entry), do: Agent.update(:fake_release_node, &%{&1 | calls: [entry | &1.calls]})
 
@@ -14,16 +14,34 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
     do:
       conn |> put_resp_content_type("application/json") |> send_resp(status, Jason.encode!(body))
 
+  post "/v1/ns/:ns/batch/present" do
+    ["Bearer " <> read] = get_req_header(conn, "authorization")
+    [upload] = get_req_header(conn, "kitsunebi-passport")
+    {:ok, body, conn} = read_body(conn)
+    note({"presence", ns, body, read, upload})
+    {status, reply} = Agent.get(:fake_release_node, &Map.get(&1, :presence, {404, ""}))
+    send_resp(conn, status, reply)
+  end
+
   post "/v1/ns/:ns/blob/:hex/:action" do
     note({action, ns, hex, if(action == "hold", do: conn.body_params)})
     <<first, _::binary>> = Base.decode16!(hex, case: :lower)
 
-    json(conn, 200, %{
-      size: 1000 + first,
-      mime: "application/octet-stream",
-      meta: %{},
-      on_node: true
-    })
+    case Agent.get(:fake_release_node, &Map.get(&1, :fail)) do
+      {^action, ^first} ->
+        json(conn, 404, %{})
+
+      {:bad_size, ^first} when action == "ref" ->
+        json(conn, 200, %{})
+
+      _ ->
+        json(conn, 200, %{
+          size: 1000 + first,
+          mime: "application/octet-stream",
+          meta: %{},
+          on_node: true
+        })
+    end
   end
 
   put "/v1/ns/:ns/public" do
@@ -196,6 +214,49 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
 
   defp pointers, do: for({"pointer", token} <- calls(), do: pointer!(token))
 
+  test "release presence stays scoped to publishers and fails closed on denial or invalid replies",
+       %{conn: conn} = ctx do
+    public_files!(true)
+    hashes = <<1::256, 2::256>>
+
+    req = %R.RequestReleaseUploadRequest{
+      channel_id: ctx.releases,
+      size_bytes: 256,
+      check_hashes: hashes
+    }
+
+    check = fn r, token -> call(conn, @releases, "RequestReleaseUpload", r, token: token) end
+    assert {:error, "permission_denied", _, _} = check.(req, ctx.member)
+
+    for bad <- [<<1>>, :binary.copy(<<0>>, 32 * 1001)] do
+      assert {:error, "invalid_argument", _, _} = check.(%{req | check_hashes: bad}, ctx.owner)
+    end
+
+    assert calls() == []
+    assert {:ok, %{presence: "", batch_limit: 0}} = check.(req, ctx.owner)
+
+    respond = fn status, bytes ->
+      Agent.update(:fake_release_node, &Map.put(&1, :presence, {status, bytes}))
+      check.(req, ctx.owner)
+    end
+
+    reply = <<"KNH1", 2::16, 0::256, 128>>
+    assert {:ok, up} = respond.(200, reply)
+    assert up.presence == reply and up.batch_limit == 2_097_152
+    assert {"presence", ns, <<"KNH1", 2::16, ^hashes::binary>>, read, upload} = List.last(calls())
+    assert ns == ctx.ns and upload == up.passport
+
+    assert %{"namespace" => ^ns, "action" => "cas:download", "resource" => "*"} =
+             pointer!(read, "JWT")
+
+    assert %{"namespace" => ^ns, "action" => "cas:upload", "max_bytes" => 256} =
+             pointer!(upload, "JWT")
+
+    assert {:error, "permission_denied", _, _} = respond.(403, "")
+    assert {:error, "unavailable", _, _} = respond.(200, <<"KNH1", 1::16, 0::256, 128>>)
+    assert {:error, "unavailable", _, _} = respond.(503, "")
+  end
+
   test "publishing waits for the instance switch and the publish right", %{conn: conn} = ctx do
     request = %R.RequestReleaseUploadRequest{channel_id: ctx.releases, size_bytes: 1000}
 
@@ -261,7 +322,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     [{"public", ns, %{"public" => true}} | rest] = calls()
     assert ns == ctx.ns
     assert [{"ref", _, h1, nil}, {"ref", _, h2, nil}, {"put", _, manifest_json} | _] = rest
-    assert {h1, h2} == {hex(1), hex(2)}
+    assert Enum.sort([h1, h2]) == [hex(1), hex(2)]
 
     manifest = Jason.decode!(manifest_json)
     assert manifest["format"] == "kitsunebi-release/1"
@@ -340,13 +401,13 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     {:ok, old} = Store.fetch(ctx.releases, first.message_id)
     assert old.release["superseded"] == true
 
-    # Закрепы прежней версии сняты все: общий файл держит закреп новой.
+    # Общий закреп переходит новой версии без запросов к узлу.
     unpinned = for {"hold", _, h, %{"pin" => false}} <- calls(), do: h
     first_manifest = Base.encode16(first.release.manifest, case: :lower)
-    assert Enum.sort(unpinned) == Enum.sort([hex(1), hex(2), first_manifest])
+    assert Enum.sort(unpinned) == Enum.sort([hex(2), first_manifest])
 
     pinned = for {"hold", _, h, %{"pin" => true}} <- calls(), do: h
-    assert hex(1) in pinned and hex(3) in pinned
+    assert hex(1) not in pinned and hex(3) in pinned
   end
 
   test "withdrawing: a withdrawn pointer, marked versions, files of all versions let go",
@@ -376,14 +437,14 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     # В очереди снятия — файлы обеих версий; закреплена только последняя.
     queued =
       Repo.all(
-        from r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned}
+        from(r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned})
       )
 
     assert {hash(1), false} in queued
     assert {hash(2), true} in queued
     assert length(queued) == 4
 
-    assert Repo.all(from f in "release_files", select: f.blake3) == []
+    assert Repo.all(from(f in "release_files", select: f.blake3)) == []
     assert {:ok, %{pts: 0}} = call(conn, @releases, "WithdrawRelease", request, token: ctx.owner)
   end
 
@@ -418,9 +479,87 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
 
     assert text =~ "файлы сообщества"
 
-    queued = Repo.all(from r in "file_releases", where: r.namespace == ^ctx.ns, select: r.blake3)
+    queued = Repo.all(from(r in "file_releases", where: r.namespace == ^ctx.ns, select: r.blake3))
     assert queued == [hash(1)]
     assert pointers() == []
+  end
+
+  test "a competing publish or withdrawal cannot take the same pins", %{conn: conn} = ctx do
+    public_files!(true)
+    lock = {{Kitsulan.Releases, ctx.guild_id, "mods"}, make_ref()}
+    assert :global.set_lock(lock, [node()], 0)
+
+    try do
+      assert {:error, "aborted", _, _} = publish(conn, ctx, "mods", "1.0", [{"a", 1}])
+
+      assert {:error, %Kitsulan.Error{code: :conflict}} =
+               Kitsulan.Releases.withdraw_by_admin(ctx.guild_id, "mods")
+
+      assert calls() == []
+    after
+      :global.del_lock(lock, [node()])
+    end
+  end
+
+  test "a failed pointer update keeps shared pins across a gap in sequence numbers",
+       %{conn: conn} = ctx do
+    public_files!(true)
+    assert {:ok, _} = publish(conn, ctx, "mods", "1", [{"a", 1}])
+    Agent.update(:fake_release_node, &%{&1 | refuse_pointer: true})
+
+    assert {:error, "unavailable", _, _} =
+             publish(conn, ctx, "mods", "2", [{"moved", 1}, {"b", 2}])
+
+    queued =
+      Repo.all(
+        from(r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned})
+      )
+
+    assert {hash(1), false} in queued
+    assert {hash(2), true} in queued
+    Agent.update(:fake_release_node, &%{&1 | refuse_pointer: false})
+    forget_calls()
+    assert {:ok, _} = publish(conn, ctx, "mods", "3", [{"moved", 1}])
+    assert [%{"seq" => 3}] = pointers()
+    assert for({"hold", _, h, _} <- calls(), h == hex(1), do: h) == []
+  end
+
+  for operation <- ["ref", "hold", :bad_size] do
+    @operation operation
+    test "partial #{@operation} failure compensates successful writes and preserves the live version",
+         %{conn: conn} = ctx do
+      public_files!(true)
+      {:ok, %{message: first}} = publish(conn, ctx, "mods", "1.0", [{"a", 1}])
+      forget_calls()
+      Agent.update(:fake_release_node, &Map.put(&1, :fail, {@operation, 2}))
+      files = [{"dup", 1} | for(i <- 1..12, do: {Integer.to_string(i), i})]
+      assert {:error, _, _, _} = publish(conn, ctx, "mods", "1.1", files)
+      assert pointers() == []
+      {:ok, old} = Store.fetch(ctx.releases, first.message_id)
+      refute old.release["superseded"]
+      refs = for {"ref", _, h, _} <- calls(), do: h
+      pins = for {"hold", _, h, %{"pin" => true}} <- calls(), do: h
+      assert length(refs) == length(Enum.uniq(refs))
+      assert hex(3) in refs
+      if @operation == "ref", do: refute(hex(12) in refs)
+
+      if @operation == "hold" do
+        assert hex(3) in pins
+        refute hex(12) in pins
+      end
+
+      expected =
+        for h <- refs,
+            @operation != "ref" or h != hex(2),
+            do: {Base.decode16!(h, case: :lower), h in pins and h != hex(2)}
+
+      queued =
+        Repo.all(
+          from(r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned})
+        )
+
+      assert Enum.sort(queued) == Enum.sort(expected)
+    end
   end
 
   test "a pointer the node refuses leaves no version behind", %{conn: conn} = ctx do
@@ -429,12 +568,12 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
 
     assert {:error, "unavailable", _, _} = publish(conn, ctx, "mods", "1.0", [{"a.jar", 1}])
 
-    assert Repo.all(from m in "messages", where: m.channel_id == ^ctx.releases, select: m.id) ==
+    assert Repo.all(from(m in "messages", where: m.channel_id == ^ctx.releases, select: m.id)) ==
              []
 
     queued =
       Repo.all(
-        from r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned}
+        from(r in "file_releases", where: r.namespace == ^ctx.ns, select: {r.blake3, r.pinned})
       )
 
     assert {hash(1), true} in queued

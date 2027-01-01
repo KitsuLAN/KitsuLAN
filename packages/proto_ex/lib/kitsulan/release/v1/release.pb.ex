@@ -6,6 +6,7 @@ defmodule Kitsulan.Release.V1.RequestReleaseUploadRequest do
 
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
   field :size_bytes, 2, type: :uint64, json_name: "sizeBytes"
+  field :check_hashes, 3, type: :bytes, json_name: "checkHashes"
 end
 
 defmodule Kitsulan.Release.V1.RequestReleaseUploadResponse do
@@ -18,6 +19,8 @@ defmodule Kitsulan.Release.V1.RequestReleaseUploadResponse do
   field :passport, 2, type: :string
   field :max_bytes, 3, type: :uint64, json_name: "maxBytes"
   field :expires_at_ms, 4, type: :int64, json_name: "expiresAtMs"
+  field :presence, 5, type: :bytes
+  field :batch_limit, 6, type: :uint32, json_name: "batchLimit"
 end
 
 defmodule Kitsulan.Release.V1.ReleaseFile do

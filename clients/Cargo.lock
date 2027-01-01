@@ -2929,7 +2929,7 @@ dependencies = [
 [[package]]
 name = "kitsunebi-core"
 version = "0.4.0"
-source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=e955a9afbf43670b74476d50f107fe9802265558#e955a9afbf43670b74476d50f107fe9802265558"
+source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=650fd821a27ef8bcf97eb72a286164286b6a8551#650fd821a27ef8bcf97eb72a286164286b6a8551"
 dependencies = [
  "bao-tree",
  "base64 0.22.1",
@@ -2942,7 +2942,7 @@ dependencies = [
 [[package]]
 name = "kitsunebi-delta"
 version = "0.4.0"
-source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=e955a9afbf43670b74476d50f107fe9802265558#e955a9afbf43670b74476d50f107fe9802265558"
+source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=650fd821a27ef8bcf97eb72a286164286b6a8551#650fd821a27ef8bcf97eb72a286164286b6a8551"
 dependencies = [
  "blake3",
  "fastcdc",
@@ -2955,7 +2955,7 @@ dependencies = [
 [[package]]
 name = "kitsunebi-http"
 version = "0.4.0"
-source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=e955a9afbf43670b74476d50f107fe9802265558#e955a9afbf43670b74476d50f107fe9802265558"
+source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=650fd821a27ef8bcf97eb72a286164286b6a8551#650fd821a27ef8bcf97eb72a286164286b6a8551"
 dependencies = [
  "blake3",
  "getrandom 0.3.4",

@@ -17,6 +17,46 @@ defmodule Kitsulan.Files.Public do
   @spec namespace(non_neg_integer()) :: String.t()
   def namespace(guild_id), do: "kitsulan:public:#{guild_id}"
 
+  # Паспорт на чтение всего пространства остаётся в ядре. Клиент сверяет
+  # BLAKE3 ответа KNH1 с собственным списком перед пропуском загрузки.
+  def presence(_ns, "", _upload), do: {:ok, ""}
+
+  def presence(ns, hashes, upload) do
+    count = div(byte_size(hashes), 32)
+    read = passport(ns, %{"action" => "cas:download", "resource" => "*"})
+
+    with {:ok, base} <- Files.internal_base() do
+      case Req.post(base <> "/v1/ns/#{ns}/batch/present",
+             headers: [
+               {"authorization", "Bearer " <> read},
+               {"kitsunebi-passport", upload},
+               {"content-type", "application/octet-stream"}
+             ],
+             body: <<"KNH1", count::16, hashes::binary>>,
+             decode_body: false,
+             redirect: false,
+             retry: false,
+             receive_timeout: 10_000
+           ) do
+        {:ok, %{status: 200, body: <<"KNH1", ^count::16, _::binary>> = reply}}
+        when byte_size(reply) == 38 + div(count + 7, 8) ->
+          {:ok, reply}
+
+        {:ok, %{status: status}} when status in [404, 405, 501] ->
+          {:ok, ""}
+
+        {:ok, %{status: status}} when status in [401, 403] ->
+          {:error, Error.new(:permission_denied, "хранилище отказало в проверке файлов")}
+
+        _ ->
+          {:error,
+           Error.new(:unavailable, "не удалось проверить файлы релиза",
+             reason: :storage_unavailable
+           )}
+      end
+    end
+  end
+
   @doc "Сделать неймспейс публичным на узле; повтор — не ошибка."
   @spec open(String.t()) :: :ok | {:error, Error.t()}
   def open(namespace) do

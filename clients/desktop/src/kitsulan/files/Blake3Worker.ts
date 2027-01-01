@@ -9,10 +9,10 @@ import coreWasmUrl from '@pkgs/kitsulan_client_core/kitsulan_client_core_bg.wasm
 declare const self: DedicatedWorkerGlobalScope;
 
 export interface Blake3Request {
-	readonly blob: Blob;
+	readonly blobs: ReadonlyArray<Blob>;
 }
 
-export type Blake3Response = {readonly hex: string} | {readonly error: string};
+export type Blake3Response = {readonly hashes: Array<string>} | {readonly error: string};
 
 let ready: Promise<unknown> | null = null;
 
@@ -33,9 +33,15 @@ async function hash(blob: Blob): Promise<string> {
 	}
 }
 
+async function hashAll(blobs: ReadonlyArray<Blob>): Promise<Array<string>> {
+	const hashes: Array<string> = [];
+	for (const blob of blobs) hashes.push(await hash(blob));
+	return hashes;
+}
+
 self.addEventListener('message', (event: MessageEvent<Blake3Request>) => {
-	hash(event.data.blob).then(
-		(hex) => self.postMessage({hex} satisfies Blake3Response),
+	hashAll(event.data.blobs).then(
+		(hashes) => self.postMessage({hashes} satisfies Blake3Response),
 		(error: unknown) =>
 			self.postMessage({error: error instanceof Error ? error.message : String(error)} satisfies Blake3Response),
 	);

@@ -9,10 +9,23 @@ defmodule KitsulanWeb.MirrorPilotTest do
   setup :put_client_ip
 
   @tag timeout: 110_000
-  test "publish two modpack revisions through the release RPC", %{conn: conn} do
+  test "publish revisions through the release RPC", %{conn: conn} do
     dir = System.fetch_env!("PILOT_DIR")
     url = "http://127.0.0.1:#{System.fetch_env!("PILOT_PORT")}"
-    for key <- [:files_url, :files_internal_url], do: Application.put_env(:kitsulan, key, url)
+
+    for key <- [:files_url, :files_internal_url] do
+      previous = Application.fetch_env(:kitsulan, key)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:kitsulan, key, value)
+          :error -> Application.delete_env(:kitsulan, key)
+        end
+      end)
+
+      Application.put_env(:kitsulan, key, url)
+    end
+
     File.write!(Path.join(dir, "issuer"), Kitsulan.Files.issuer())
 
     {:ok, setup} =
@@ -44,9 +57,7 @@ defmodule KitsulanWeb.MirrorPilotTest do
     {:ok, state} = Kitsulan.Guilds.state(guild.guild_id)
     {channel, _} = Enum.find(state.channels, fn {_, c} -> c.kind == :releases end)
 
-    upload = fn file ->
-      body = File.read!(Path.join(dir, file))
-
+    upload = fn body ->
       {:ok, up} =
         call(
           conn,
@@ -73,6 +84,48 @@ defmodule KitsulanWeb.MirrorPilotTest do
       Base.decode16!(response.body["blake3"], case: :lower)
     end
 
+    if System.get_env("PILOT_PUBLISH_ONLY") == "1" do
+      measure(conn, channel, token, upload)
+    else
+      mirror(conn, channel, token, dir, fn file -> upload.(File.read!(Path.join(dir, file))) end)
+    end
+  end
+
+  defp measure(conn, channel, token, upload) do
+    files =
+      for i <- 1..1000, do: %R.ReleaseFile{path: "a/#{i}", blake3: upload.(<<i::32, 0::2016>>)}
+
+    for seq <- 1..3 do
+      revision = if seq == 3, do: [%{hd(files) | blake3: upload.("new")} | tl(files)], else: files
+
+      request = %R.PublishReleaseRequest{
+        channel_id: channel,
+        name: "pilot",
+        version: "1.#{seq}",
+        files: revision
+      }
+
+      {us, {:ok, %{message: %{release: release}}}} =
+        :timer.tc(fn -> call(conn, @service, "PublishRelease", request, token: token) end)
+
+      assert release.seq == seq and release.file_count == 1000
+      IO.puts("PUBLISHED #{seq} #{us} us")
+
+      # Контрольный ref возвращает счётчики узла. Сразу компенсируем его.
+      for {file, refs, pins} <- [
+            {List.last(files), seq, 1},
+            {hd(files), min(2, seq), if(seq == 3, do: 0, else: 1)}
+          ] do
+        assert {:ok, %{"refs" => count, "pins" => ^pins}} =
+                 Kitsulan.Files.reference(release.namespace, file.blake3)
+
+        :ok = Kitsulan.Files.unref(release.namespace, file.blake3)
+        assert count == refs + 1
+      end
+    end
+  end
+
+  defp mirror(conn, channel, token, dir, upload) do
     shared = upload.("shared")
 
     for seq <- [1, 2] do

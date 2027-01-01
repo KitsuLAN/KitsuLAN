@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Публикация версии релиза (Р307): у каждого файла — BLAKE3, паспорт загрузки в публичный неймспейс
-// сообщества и загрузка (уже есть на узле — не грузится, большой — по частям); затем `PublishRelease`
-// с путями. Ядро ставит ссылки и закрепы, кладёт манифест и подписывает указатель. Ход — по байтам
-// всех файлов.
+// Папка релиза сохраняет все пути. Мелкие файлы отправляются пакетами,
+// крупные — по частям. Манифест публикуется только после всех загрузок.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
-import {blake3Hex} from '@app/kitsulan/files/Blake3';
+import {blake3Hashes, blake3Hex} from '@app/kitsulan/files/Blake3';
 import {fileExists, uploadInParts, uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
 import {currentLargeAttachmentBytes} from '@app/kitsulan/instance/InstanceFiles';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import {batches, presence, uploadBatch} from './ReleaseBatch';
 
 export interface ReleaseFileInput {
 	readonly file: File;
@@ -53,21 +52,54 @@ export async function publishRelease(
 	const large = currentLargeAttachmentBytes();
 	const refs: Array<{path: string; blake3: Uint8Array}> = [];
 	let done = 0;
-	for (const {file, path} of input.files) {
-		const hex = await blake3Hex(file, signal);
-		const upload = await api.release.requestReleaseUpload(
-			{channelId: input.channelId, sizeBytes: BigInt(file.size)},
-			{signal},
-		);
+	const advance = (size: number) => {
+		done += size;
+		onProgress(done, total);
+	};
+	const grant = (size: number, checkHashes?: Uint8Array) =>
+		api.release.requestReleaseUpload({channelId: input.channelId, sizeBytes: BigInt(size), checkHashes}, {signal});
+	const small: Array<{file: File; hex: string; hash: Uint8Array}> = [];
+	const eligible = (file: File) => file.size > 0 && file.size <= 65536 && file.size < large;
+	const candidates = input.files.map(({file}) => file).filter(eligible);
+	const hashes = candidates.length ? await blake3Hashes(candidates, signal) : [];
+	const single = async (file: File, hex: string) => {
+		const upload = await grant(file.size);
 		const report = (loaded: number) => onProgress(done + loaded, total);
 		if (!(await fileExists(upload.uploadUrl, hex, upload.passport, signal))) {
 			if (file.size >= large) await uploadInParts(upload.uploadUrl, upload.passport, file, report, signal);
 			else await uploadWhole(upload.uploadUrl, upload.passport, file, report, signal);
 		}
-		done += file.size;
-		onProgress(done, total);
-		refs.push({path, blake3: bytesOf(hex)});
+		advance(file.size);
+	};
+	for (const {file, path} of input.files) {
+		const hex = eligible(file) ? hashes[small.length] : await blake3Hex(file, signal);
+		const hash = bytesOf(hex);
+		refs.push({path, blake3: hash});
+		if (eligible(file)) small.push({file, hex, hash});
+		else await single(file, hex);
 	}
+	if (small.length === 1) await single(small[0].file, small[0].hex);
+	if (small.length > 1) {
+		const unique = [...new Map(small.map((item) => [item.hex, item])).values()];
+		const check = new Uint8Array(32 * unique.length);
+		unique.forEach(({hash}, i) => check.set(hash, 32 * i));
+		const info = await grant(Math.max(...unique.map(({file}) => file.size)), check);
+		const limit = Math.min(info.batchLimit, 2_097_152);
+		let useBatch = Boolean(limit && info.presence.length);
+		const found = useBatch
+			? await presence(check, info.presence, async (blob) => bytesOf(await blake3Hex(blob, signal)))
+			: [];
+		const missing = unique.filter((_, i) => !found[i]);
+		const skipped = small.reduce((n, item) => n + item.file.size, 0) - missing.reduce((n, item) => n + item.file.size, 0);
+		if (skipped) advance(skipped);
+		for (const group of batches(missing, limit || 2_097_152)) {
+			if (useBatch) useBatch = await uploadBatch(group, grant, advance, signal);
+			if (!useBatch) {
+				for (const {file, hex} of group) await single(file, hex);
+			}
+		}
+	}
+	signal?.throwIfAborted();
 	await api.release.publishRelease(
 		{channelId: input.channelId, name: input.name, version: input.version, notes: input.notes, files: refs},
 		{signal},

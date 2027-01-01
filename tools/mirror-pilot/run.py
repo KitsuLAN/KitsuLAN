@@ -17,7 +17,8 @@ import time
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1] / "services/core"
 NODE = Path(os.environ["PILOT_NODE"]).resolve()
-WORKER = Path(os.environ["PILOT_WORKER"]).resolve()
+PUBLISH_ONLY = os.getenv("PILOT_PUBLISH_ONLY") == "1"
+WORKER = HERE/"worker.py" if PUBLISH_ONLY else Path(os.environ["PILOT_WORKER"]).resolve()
 if not __debug__ or not WORKER.is_file() or not 1024 < int(os.environ["KITSULAN_PG_PORT"]) < 65536:
     raise SystemExit("Require assertions, a built worker and a disposable test database")
 PROFILE = os.getenv("PILOT_PROFILE") == "1"
@@ -244,6 +245,16 @@ def run(origin, status, srv):
 
 
 if __name__ == "__main__":
+    if PUBLISH_ONLY:
+        with node("origin") as (origin, _), (DIR/"publisher.log").open("w") as log:
+            subprocess.run(["mix", "test", str(HERE/"publish_test.exs")], cwd=CORE,
+                           env=dict(ENV, PILOT_PORT=str(origin)), stdout=log,
+                           stderr=subprocess.STDOUT, check=True, timeout=150)
+        for line in (DIR/"publisher.log").read_text().splitlines():
+            if "PUBLISHED " in line:
+                print(line[line.index("PUBLISHED "):])
+        raise SystemExit(0)
+
     rng = random.Random(307)
     base = rng.randbytes(16 << 20)
     (DIR/"pack1").write_bytes(base)
