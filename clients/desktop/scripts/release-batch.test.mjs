@@ -153,3 +153,18 @@ test('denial, quota, corrupt reply and cancellation never publish or fall back',
 		mock.mock.restore();
 	}
 });
+
+test('browser download validates release bytes before saving a local blob', async (t) => {
+	const {verifiedReleaseBlob, MAX_RELEASE_BLOB} = await import('../src/kitsulan/releases/ReleaseFile.ts');
+	const file = {size: 3, blake3: 'a'.repeat(64)};
+	let body = 'abc';
+	const request = t.mock.method(globalThis, 'fetch', async () => new Response(body));
+	const read = (size = file.size) => verifiedReleaseBlob('https://node.example', {...file, size}, async (blob) =>
+		(await blob.text()) === 'abc' ? file.blake3 : 'b'.repeat(64),
+	);
+	await assert.rejects(read(MAX_RELEASE_BLOB + 1));
+	assert.equal(request.mock.callCount(), 0);
+	assert.equal(await (await read()).text(), 'abc');
+	assert.equal(request.mock.calls[0].arguments[1].credentials, 'omit');
+	for (body of ['ab', 'abcd', 'bad']) await assert.rejects(read());
+});

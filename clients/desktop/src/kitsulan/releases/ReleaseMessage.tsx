@@ -21,6 +21,8 @@ import ReleaseDownloads from '@app/kitsulan/downloads/ReleaseDownloads';
 import {DownloadMode} from '@app/kitsulan/releases/DownloadMode';
 import Downloads from '@app/kitsulan/downloads/Downloads';
 import {DOWNLOAD_FAILED, DOWNLOAD_STARTED} from '@app/kitsulan/downloads/LargeDownload';
+import {downloadBlob} from '@app/features/platform/utils/DownloadFile';
+import {MAX_RELEASE_BLOB, verifiedReleaseBlob} from '@app/kitsulan/releases/ReleaseFile';
 import {blake3Hex} from '@app/kitsulan/files/Blake3';
 import {currentFilesUrl, currentPublicFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {type ReleaseVersion, previousManifests, releaseOf} from '@app/kitsulan/releases/ReleaseMessages';
@@ -151,6 +153,12 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 			});
 			return;
 		}
+		if (!Downloads.canDownloadPublic(file.size)) {
+			void verifiedReleaseBlob(from.base, file, blake3Hex)
+				.then((blob) => downloadBlob(blob, baseName(file.path)))
+				.catch(() => ToastCommands.error(i18n._(DOWNLOAD_FAILED)));
+			return;
+		}
 		const mirrors = [from.base, ...from.others].filter((base) => base !== currentFilesUrl());
 		Downloads.startPublic({hex: file.blake3, size: file.size, name: baseName(file.path), mirrors})
 			.then((outcome) => outcome === 'started' && ToastCommands.success(i18n._(DOWNLOAD_STARTED)))
@@ -230,7 +238,7 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 										<button type="button" className={styles.link} onClick={() => ReleaseDownloads.select('standard')}>
 											<Trans>Use standard download</Trans>
 										</button>
-									) : ReleaseDownloads.mode !== 'standard' || Downloads.canDownloadPublic(file.size) ? (
+									) : ReleaseDownloads.mode !== 'standard' || file.size <= MAX_RELEASE_BLOB || Downloads.canDownloadPublic(file.size) ? (
 										<button
 											type="button"
 											className={styles.link}
@@ -240,7 +248,7 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 											{i18n._(DOWNLOAD)}
 										</button>
 									) : (
-										<a className={styles.link} href={`${loaded.base}/v1/public/${file.blake3}`} download={baseName(file.path)}>
+										<a className={styles.link} target="_blank" rel="noopener noreferrer" href={`${loaded.base}/v1/public/${file.blake3}`} download={baseName(file.path)}>
 											{i18n._(DOWNLOAD)}
 										</a>
 									)}
