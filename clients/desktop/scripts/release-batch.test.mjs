@@ -168,3 +168,22 @@ test('browser download validates release bytes before saving a local blob', asyn
 	assert.equal(request.mock.calls[0].arguments[1].credentials, 'omit');
 	for (body of ['ab', 'abcd', 'bad']) await assert.rejects(read());
 });
+
+test('lost upload reply requires a manual retry that skips accepted objects', async (t) => {
+	let accepted = false;
+	let published = 0;
+	const publish = publisher({
+		requestReleaseUpload: async ({checkHashes}) =>
+			checkHashes ? {...grant, batchLimit: 10, presence: bitmap(checkHashes, accepted ? 192 : 0)} : grant,
+		publishRelease: async () => published++,
+	});
+	const send = t.mock.method(globalThis, 'fetch', async () => {
+		accepted = true;
+		throw new TypeError('Failed to fetch');
+	});
+	await assert.rejects(publish(input, () => {}), (e) => e instanceof uploads.KitsunebiRefused && e.status === 0);
+	assert.equal(published, 0);
+	await publish(input, () => {});
+	assert.equal(send.mock.callCount(), 1);
+	assert.equal(published, 1);
+});

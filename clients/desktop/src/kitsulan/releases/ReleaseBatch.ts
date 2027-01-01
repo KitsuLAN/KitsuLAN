@@ -58,6 +58,13 @@ function encode(files: Array<SmallFile>): Blob {
 	return new Blob(parts, {type: 'application/octet-stream'});
 }
 
+// Потеря ответа не означает, что узел не принял пакет. При ручном повторе
+// publishRelease заново запрашивает наличие объектов.
+function networkFailure(error: unknown): never {
+	if (error instanceof TypeError) throw new KitsunebiRefused(0, null);
+	throw error;
+}
+
 // false — у узла нет маршрута KNB1. Ошибки прав и целостности не маскируем.
 export async function uploadBatch(
 	files: Array<SmallFile>,
@@ -76,10 +83,10 @@ export async function uploadBatch(
 			headers: {Authorization: 'Bearer ' + passport, 'Kitsunebi-Batch-Quota': 'items'},
 			body: encode(pending),
 			signal,
-		});
+		}).catch(networkFailure);
 		if (!attempt && [404, 405, 501].includes(response.status)) return false;
 		if (response.status !== 200) throw new KitsunebiRefused(response.status, response.headers.get('kitsunebi-error'));
-		const bytes = new Uint8Array(await response.arrayBuffer());
+		const bytes = new Uint8Array(await response.arrayBuffer().catch(networkFailure));
 		if (bytes.length !== 6 + 38 * pending.length) throw new Error('Invalid KNB1 length');
 		verify(bytes.subarray(0, 6), header('KNB1', pending.length));
 		const view = new DataView(bytes.buffer);

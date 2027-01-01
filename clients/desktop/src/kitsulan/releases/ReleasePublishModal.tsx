@@ -10,6 +10,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Input, Textarea} from '@app/features/ui/components/form/FormInput';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import {KitsunebiRefused} from '@app/kitsulan/files/KitsunebiUpload';
 import {publishRelease, type ReleaseFileInput, releasePaths} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
 import {msg} from '@lingui/core/macro';
@@ -20,6 +21,7 @@ import {useRef, useState} from 'react';
 import {connectErrorDetails} from '@app/kitsulan/ErrorTexts';
 
 const MODAL_KEY = 'kitsulan-release-publish';
+const CONNECTION_FAILED = msg({message: 'Check your connection and try again.'});
 const TITLE = msg({message: 'New release version', comment: 'Title of the window that publishes a release version (KitsuLAN).'});
 const DESCRIPTION = msg({
 	message: 'Anyone with the link can download these files, even without an account and while the server core is down.',
@@ -103,7 +105,7 @@ const ReleasePublishModal = observer(({channelId, name: initialName = ''}: Props
 			ToastCommands.success(i18n._(PUBLISHED));
 		} catch (cause) {
 			if (abort.current?.signal.aborted) return;
-			setError(connectErrorDetails(cause));
+			setError(cause instanceof KitsunebiRefused && cause.status === 0 ? i18n._(CONNECTION_FAILED) : connectErrorDetails(cause));
 			setProgress(null);
 		}
 	};

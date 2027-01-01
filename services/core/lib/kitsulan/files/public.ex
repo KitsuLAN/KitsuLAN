@@ -57,6 +57,42 @@ defmodule Kitsulan.Files.Public do
     end
   end
 
+  @doc "Размер объекта до установки публичной ссылки. Паспорт действует только для этого хеша."
+  @spec object_size(String.t(), binary()) :: {:ok, pos_integer()} | {:error, Error.t()}
+  def object_size(ns, hash) do
+    hex = Base.encode16(hash, case: :lower)
+    read = passport(ns, %{"action" => "cas:download", "resource" => "blake3:" <> hex})
+
+    with {:ok, base} <- Files.internal_base() do
+      case request(read, base, :head, "/v1/ns/#{ns}/blob/#{hex}",
+             redirect: false,
+             compressed: false
+           ) do
+        {:ok, %Req.Response{status: 200} = response} ->
+          with [length] <- Req.Response.get_header(response, "content-length"),
+               {size, ""} when size > 0 <- Integer.parse(length) do
+            {:ok, size}
+          else
+            _ -> size_error()
+          end
+
+        {:ok, %{status: 404}} ->
+          {:error,
+           Error.invalid("attachments.blake3", "файла нет: загрузите его заново",
+             reason: :not_found
+           )}
+
+        _ ->
+          size_error()
+      end
+    end
+  end
+
+  defp size_error do
+    {:error,
+     Error.new(:unavailable, "хранилище не назвало размер файла", reason: :storage_unavailable)}
+  end
+
   @doc "Сделать неймспейс публичным на узле; повтор — не ошибка."
   @spec open(String.t()) :: :ok | {:error, Error.t()}
   def open(namespace) do

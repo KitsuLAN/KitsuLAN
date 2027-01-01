@@ -86,6 +86,7 @@ defmodule KitsulanWeb.MirrorPilotTest do
 
     if System.get_env("PILOT_PUBLISH_ONLY") == "1" do
       measure(conn, channel, token, upload)
+      check_rejection(conn, channel, token, upload, guild.guild_id, url)
     else
       mirror(conn, channel, token, dir, fn file -> upload.(File.read!(Path.join(dir, file))) end)
     end
@@ -123,6 +124,61 @@ defmodule KitsulanWeb.MirrorPilotTest do
         assert count == refs + 1
       end
     end
+  end
+
+  # Новый объект должен оставаться закрытым с момента отказа, даже если
+  # никто не обрабатывает очередь снятия ссылок.
+  defp check_rejection(conn, channel, token, upload, guild_id, url) do
+    import Ecto.Query
+    ns = Kitsulan.Files.Public.namespace(guild_id)
+    pointer = "#{url}/v1/public/releases/#{ns}/pilot"
+    %{status: 200, body: current} = Req.get!(pointer)
+    limit = 1_048_576
+    {:ok, _} = Kitsulan.Admin.set_setting(:cli, "large_quota_guild_bytes", to_string(limit))
+    payload = :crypto.strong_rand_bytes(limit)
+    hash = upload.(payload)
+    object = "#{url}/v1/public/" <> Base.encode16(hash, case: :lower)
+    assert Req.get!(object).status == 404
+
+    request = %R.PublishReleaseRequest{
+      channel_id: channel,
+      name: "pilot",
+      version: "full",
+      files: [%R.ReleaseFile{path: "extra", blake3: hash}]
+    }
+
+    assert {:error, "failed_precondition", %{message: reason}, _} =
+             call(conn, @service, "PublishRelease", request, token: token)
+
+    assert reason =~ "файлы сообщества"
+    assert Req.get!(object).status == 404
+    assert %{status: 200, body: ^current} = Req.get!(pointer)
+    refute Kitsulan.Repo.exists?(from(r in "file_releases", where: r.namespace == ^ns))
+    IO.puts("PUBLISHED quota rejected, public GET 404, pointer unchanged, no rollback pending")
+
+    {:ok, _} = Kitsulan.Admin.set_setting(:cli, "large_quota_guild_bytes", to_string(2 * limit))
+
+    # Разрываем только внутренний путь ядра к хранилищу. Публичный путь остаётся доступен.
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :ok = :gen_tcp.close(socket)
+    Application.put_env(:kitsulan, :files_internal_url, "http://127.0.0.1:#{port}")
+
+    try do
+      assert {:error, "unavailable", _, _} =
+               call(conn, @service, "PublishRelease", request, token: token)
+
+      assert %{status: 200, body: ^current} = Req.get!(pointer)
+      assert Req.get!(object).status == 404
+    after
+      Application.put_env(:kitsulan, :files_internal_url, url)
+    end
+
+    assert {:ok, %{message: %{release: %{seq: 4}}}} =
+             call(conn, @service, "PublishRelease", request, token: token)
+
+    assert %{status: 200, body: ^payload} = Req.get!(object, decode_body: false)
+    IO.puts("PUBLISHED internal connection restored, same object published as revision 4")
   end
 
   defp mirror(conn, channel, token, dir, upload) do

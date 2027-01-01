@@ -13,8 +13,8 @@ defmodule Kitsulan.Releases do
   (`Kitsulan.Messages.Commands.publish_release/5`):
 
   1. права и проверка запроса (`Kitsulan.Releases.Manifest`);
-  2. неймспейс открыт; ссылки на файлы — узел называет размеры; квота сообщества;
-  3. манифест — файлом в неймспейс; закрепы файлов и манифеста;
+  2. размеры без ссылок, загрузка манифеста и проверка квоты сообщества;
+  3. публичные ссылки и закрепы файлов и манифеста;
   4. номер указателя (растёт и при снятии), подпись, указатель — на узел;
   5. сообщение-версия и учёт; закрепы прежней версии снимаются.
 
@@ -83,24 +83,25 @@ defmodule Kitsulan.Releases do
 
         with :ok <- same_channel(guild_id, attrs.name, channel_id),
              :ok <- Public.open(namespace),
-             {:ok, files} <- reference(namespace, attrs.files) do
+             {:ok, files} <- stat_files(guild_id, namespace, attrs.files) do
           hold(user, guild_id, channel_id, namespace, attrs, files)
         end
       end)
     end
   end
 
-  # Ссылки стоят: квота, манифест, закрепы, указатель, запись. Отказ — ссылки и закрепы снимаются.
+  # Уже первая ссылка открывает объект по хешу. Квоту проверяем до всех ref,
+  # включая манифест. Сам PUT без ссылок не делает его доступным.
   defp hold(user, guild_id, channel_id, namespace, attrs, files) do
     sizes = files |> Enum.map(fn {_path, hash, size} -> {hash, size} end) |> Enum.uniq()
 
-    with :ok <- Holds.check_release(guild_id, sizes),
-         manifest_json = Manifest.encode(attrs, files),
-         {:ok, manifest_hex} <- Public.put(namespace, manifest_json),
-         manifest = Base.decode16!(manifest_hex, case: :lower),
-         {:ok, _} <- Files.reference(namespace, manifest) do
-      held = Enum.uniq([{manifest, byte_size(manifest_json)} | sizes])
+    manifest_json = Manifest.encode(attrs, files)
 
+    with {:ok, manifest_hex} <- Public.put(namespace, manifest_json),
+         manifest = Base.decode16!(manifest_hex, case: :lower),
+         held = Enum.uniq_by([{manifest, byte_size(manifest_json)} | sizes], &elem(&1, 0)),
+         :ok <- Holds.check_release(guild_id, held),
+         :ok <- reference(namespace, held) do
       previous = previous_pins(guild_id, attrs.name)
       current = MapSet.new(held, &elem(&1, 0))
       added = MapSet.difference(current, previous)
@@ -126,10 +127,6 @@ defmodule Kitsulan.Releases do
           undo(namespace, held, pinned)
           {:error, error}
       end
-    else
-      {:error, error} ->
-        undo(namespace, sizes, [])
-        {:error, error}
     end
   end
 
@@ -512,27 +509,41 @@ defmodule Kitsulan.Releases do
     end
   end
 
-  # Ссылки на файлы версии — по одной на содержимое (одно содержимое бывает под двумя путями): узел
-  # называет размер. Файлы — `{путь, blake3, размер}` в порядке запроса. Отказ — ссылки в очередь
-  # снятия.
-  defp reference(namespace, files) do
+  # Размер по BLAKE3 неизменен. Уже учтённые файлы заново не опрашиваем.
+  defp stat_files(guild_id, namespace, files) do
     hashes = files |> Enum.map(& &1.blake3) |> Enum.uniq()
 
-    case mutate(hashes, &Files.reference(namespace, &1)) do
+    known =
+      Repo.all(
+        from f in "release_files",
+          where: f.guild_id == ^guild_id and f.blake3 in ^hashes,
+          distinct: true,
+          select: {f.blake3, f.size}
+      )
+      |> Map.new()
+
+    missing = Enum.reject(hashes, &Map.has_key?(known, &1))
+
+    case grouped(missing, &Public.object_size(namespace, &1)) do
+      {:ok, fresh} ->
+        sizes = Map.merge(known, fresh)
+        {:ok, for(file <- files, do: {file.path, file.blake3, Map.fetch!(sizes, file.blake3)})}
+
+      {:error, error, _} ->
+        {:error, error}
+    end
+  end
+
+  defp reference(namespace, held) do
+    case grouped(Enum.map(held, &elem(&1, 0)), &Files.reference(namespace, &1)) do
       {:ok, replies} ->
-        if Enum.all?(replies, fn {_, info} -> is_integer(info["size"]) and info["size"] > 0 end) do
-          {:ok,
-           for(
-             file <- files,
-             do: {file.path, file.blake3, Map.fetch!(replies, file.blake3)["size"]}
-           )}
+        if Enum.all?(held, fn {hash, size} -> replies[hash]["size"] == size end) do
+          :ok
         else
-          undo(namespace, replies, [])
+          undo(namespace, held, [])
 
           {:error,
-           Error.new(:unavailable, "хранилище не назвало размер файла",
-             reason: :storage_unavailable
-           )}
+           Error.new(:unavailable, "размер файла не совпал", reason: :storage_unavailable)}
         end
 
       {:error, error, replies} ->
@@ -544,7 +555,7 @@ defmodule Kitsulan.Releases do
   defp pin(namespace, held) do
     hashes = Enum.map(held, &elem(&1, 0))
 
-    case mutate(hashes, &Files.hold(namespace, &1, %{pin: true})) do
+    case grouped(hashes, &Files.hold(namespace, &1, %{pin: true})) do
       {:ok, _} -> :ok
       {:error, error, pinned} -> {:error, error, Map.keys(pinned)}
     end
@@ -553,7 +564,7 @@ defmodule Kitsulan.Releases do
   # ref и hold меняют счётчики. При отказе дожидаемся всей группы для отката,
   # следующую не начинаем. Таймаут HTTP задаёт Files, задачу посреди записи не прерываем.
   @parallelism 4
-  defp mutate(hashes, operation) do
+  defp grouped(hashes, operation) do
     hashes
     |> Enum.chunk_every(@parallelism)
     |> Enum.reduce_while({:ok, %{}}, fn group, {:ok, done} ->

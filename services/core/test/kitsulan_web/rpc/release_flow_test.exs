@@ -23,6 +23,27 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
     send_resp(conn, status, reply)
   end
 
+  head "/v1/ns/:ns/blob/:hex" do
+    [passport] = get_req_header(conn, "kitsunebi-passport")
+    [_, encoded, _] = String.split(passport, ".")
+
+    %{"action" => "cas:download", "resource" => "blake3:" <> ^hex, "namespace" => ^ns} =
+      Jason.decode!(Base.url_decode64!(encoded, padding: false))
+
+    note({"head", ns, hex})
+    <<first, _::binary>> = Base.decode16!(hex, case: :lower)
+
+    case Agent.get(:fake_release_node, &Map.get(&1, :fail)) do
+      {:head, ^first} ->
+        send_resp(conn, 404, "")
+
+      _ ->
+        conn
+        |> put_resp_header("content-length", Integer.to_string(1000 + first))
+        |> send_resp(200, "")
+    end
+  end
+
   post "/v1/ns/:ns/blob/:hex/:action" do
     note({action, ns, hex, if(action == "hold", do: conn.body_params)})
     <<first, _::binary>> = Base.decode16!(hex, case: :lower)
@@ -36,7 +57,7 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
 
       _ ->
         json(conn, 200, %{
-          size: 1000 + first,
+          size: Agent.get(:fake_release_node, &Map.get(&1, hex, 1000 + first)),
           mime: "application/octet-stream",
           meta: %{},
           on_node: true
@@ -52,7 +73,9 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
   put "/v1/ns/:ns/blob" do
     {:ok, bytes, conn} = read_body(conn)
     note({"put", ns, bytes})
-    json(conn, 201, %{blake3: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)})
+    hex = Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)
+    Agent.update(:fake_release_node, &Map.put(&1, hex, byte_size(bytes)))
+    json(conn, 201, %{blake3: hex})
   end
 
   put "/v1/public/sources" do
@@ -321,8 +344,9 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
 
     [{"public", ns, %{"public" => true}} | rest] = calls()
     assert ns == ctx.ns
-    assert [{"ref", _, h1, nil}, {"ref", _, h2, nil}, {"put", _, manifest_json} | _] = rest
+    assert [{"head", _, h1}, {"head", _, h2}, {"put", _, manifest_json} | _] = rest
     assert Enum.sort([h1, h2]) == [hex(1), hex(2)]
+    assert length(for {"ref", _, _, _} <- rest, do: true) == 3
 
     manifest = Jason.decode!(manifest_json)
     assert manifest["format"] == "kitsunebi-release/1"
@@ -396,6 +420,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
 
     {:ok, %{message: second}} = publish(conn, ctx, "mods", "1.1", [{"a.jar", 1}, {"b.jar", 3}])
     assert second.release.seq == 2
+    assert for({"head", _, h} <- calls(), do: h) == [hex(3)]
     assert [%{"seq" => 2}] = pointers()
 
     {:ok, old} = Store.fetch(ctx.releases, first.message_id)
@@ -465,7 +490,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     assert calls() == []
   end
 
-  test "a version over the community quota is refused and its refs let go", %{conn: conn} = ctx do
+  test "a version over the community quota never acquires public refs", %{conn: conn} = ctx do
     public_files!(true)
     {:ok, _} = Kitsulan.Admin.set_setting(:cli, "large_quota_guild_bytes", to_string(1024 * 1024))
 
@@ -480,7 +505,33 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     assert text =~ "файлы сообщества"
 
     queued = Repo.all(from(r in "file_releases", where: r.namespace == ^ctx.ns, select: r.blake3))
-    assert queued == [hash(1)]
+    assert queued == []
+    refute Enum.any?(calls(), &match?({"ref", _, _, _}, &1))
+    assert pointers() == []
+  end
+
+  test "manifest bytes count toward quota before a file becomes public", %{conn: conn} = ctx do
+    public_files!(true)
+    limit = 1024 * 1024
+    {:ok, _} = Kitsulan.Admin.set_setting(:cli, "large_quota_guild_bytes", to_string(limit))
+
+    Repo.insert_all("release_files", [
+      %{guild_id: ctx.guild_id, name: "old", seq: 1, blake3: hash(9), size: limit - 1001}
+    ])
+
+    assert {:error, "failed_precondition", _, _} = publish(conn, ctx, "mods", "1", [{"a", 1}])
+    refute Enum.any?(calls(), &match?({"ref", _, _, _}, &1))
+    assert pointers() == []
+  end
+
+  test "an unavailable object stops publication before any ref", %{conn: conn} = ctx do
+    public_files!(true)
+    Agent.update(:fake_release_node, &Map.put(&1, :fail, {:head, 2}))
+
+    assert {:error, "invalid_argument", _, _} =
+             publish(conn, ctx, "mods", "1", [{"a", 1}, {"b", 2}])
+
+    refute Enum.any?(calls(), &match?({"ref", _, _, _}, &1))
     assert pointers() == []
   end
 

@@ -16,6 +16,7 @@ else
 end
 
 if System.get_env("PILOT_PUBLISH_ONLY") == "1" do
+  Application.put_env(:kitsunebi, :disk_reserve_bytes, 4 * 1024 * 1024 * 1024)
   Application.put_env(:kitsunebi, :updates, worker: nil, mirror: false, generate: false)
 else
   if System.get_env("KITSUNEBI_UPDATE_MIRROR") == "apply-only" do
