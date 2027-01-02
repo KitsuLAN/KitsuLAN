@@ -21,6 +21,7 @@ import {useRef, useState} from 'react';
 import {connectErrorDetails} from '@app/kitsulan/ErrorTexts';
 
 const MODAL_KEY = 'kitsulan-release-publish';
+let publishedToastId: string | null = null;
 const CONNECTION_FAILED = msg({message: 'Check your connection and try again.'});
 const TITLE = msg({message: 'New release version', comment: 'Title of the window that publishes a release version (KitsuLAN).'});
 const DESCRIPTION = msg({
@@ -102,7 +103,7 @@ const ReleasePublishModal = observer(({channelId, name: initialName = ''}: Props
 				abort.current.signal,
 			);
 			ModalCommands.popWithKey(MODAL_KEY);
-			ToastCommands.success(i18n._(PUBLISHED));
+			publishedToastId = ToastCommands.success(i18n._(PUBLISHED));
 		} catch (cause) {
 			if (abort.current?.signal.aborted) return;
 			setError(cause instanceof KitsunebiRefused && cause.status === 0 ? i18n._(CONNECTION_FAILED) : connectErrorDetails(cause));
@@ -219,6 +220,10 @@ const ReleasePublishModal = observer(({channelId, name: initialName = ''}: Props
 
 /** Окно публикации; `name` — новая версия уже опубликованного релиза. */
 export function openReleasePublishModal(channelId: string, name?: string): void {
+	if (publishedToastId !== null) {
+		ToastCommands.destroyToast(publishedToastId);
+		publishedToastId = null;
+	}
 	ModalCommands.popWithKey(MODAL_KEY);
 	ModalCommands.pushWithKey(
 		modal(() => <ReleasePublishModal channelId={channelId} name={name} />),
